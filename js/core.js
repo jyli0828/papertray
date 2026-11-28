@@ -984,8 +984,7 @@ async function makeSample(title, pages, color) {
   return doc.save();
 }
 /* Numbers that look random (0 <= x < 1) but are the same on every run (mulberry32), for the grain of the samples: a
-   sample is then the same picture each time, and a test on it passes or fails the same way. With Math.random the OCR
-   sample's title was misread on GitHub's runners in 2 of 3 runs, and never here. */
+   sample is then the same picture each time, and a test on it passes or fails the same way, not now and then. */
 function seededRandom(seed = 1) {
   let a = seed >>> 0;
   return () => {
