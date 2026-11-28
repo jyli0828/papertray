@@ -316,7 +316,11 @@ export default [
       const shown = [[420, 650], [650, 420], [420, 297]];
       for (let i = 0; i < 3; i++) {
         const [dw, dh] = shown[i];
-        near(await T.ink(out.file, i, red), [30 / dw, 30 / dh, (30 + a.wPt) / dw, (30 + a.hPt) / dh], .03, `第 ${i + 1} 頁的文字`);
+        // Where the letters sit inside their box (how far above its bottom the baseline is) depends on the font, and
+        // without the web font Linux draws them in DejaVu Sans: so the ink starts at the box's top left, inside it.
+        const ink = await T.ink(out.file, i, red), want = [30 / dw, 30 / dh, (30 + a.wPt) / dw, (30 + a.hPt) / dh];
+        near(ink && ink.slice(0, 2), want.slice(0, 2), .03, `第 ${i + 1} 頁的文字左上角`);
+        T.ok(ink && ink[2] <= want[2] + .03 && ink[3] <= want[3] + .03 && ink[2] - ink[0] > (want[2] - want[0]) / 2, `第 ${i + 1} 頁的文字在框裡：得到 ${JSON.stringify(ink)}，框 ${JSON.stringify(want)}`);
         const [n] = await T.textAt(out.file, i, String(i + 1));
         T.ok(n && Math.abs(n[0] - .5) < .05 && n[1] > .9, `第 ${i + 1} 頁頁碼應在下方置中：${JSON.stringify(n)}`);
       }
