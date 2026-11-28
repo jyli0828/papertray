@@ -1,6 +1,8 @@
 # Runs the browser tests (tests/run.mjs) on every push and pull request, in the three ways 紙匣 is opened, and
 # publishes main to GitHub Pages once they all pass.
-# Nothing to install: the tests need Node 22+ and Chrome, both already on GitHub's Ubuntu runners.
+# The tests need Node 22+ and Chrome, both already on GitHub's Ubuntu runners, and a Chinese font, which is not: the
+# ubuntu-26.04 image has none, and the web font (Google Fonts) does not always arrive within the 3 s loadFont() waits,
+# so the OCR sample's Chinese came out as empty boxes in 2 of 3 runs on 2026-11-28.
 name: 測試與發布
 
 on:
@@ -32,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: 安裝中文字型
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - uses: actions/setup-python@v7
         if: matrix.flags == '--bundle'
         with:
