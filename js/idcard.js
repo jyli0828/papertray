@@ -258,7 +258,8 @@ onSample($('#id-sample'), async () => {
     const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 1200;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#34393e'; ctx.fillRect(0, 0, 1600, 1200);
-    for (let k = 0; k < 2200; k++) { ctx.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; ctx.fillRect(Math.random() * 1600, Math.random() * 1200, 3, 3); }
+    const rnd = seededRandom(s + 1);
+    for (let k = 0; k < 2200; k++) { ctx.fillStyle = `rgba(255,255,255,${rnd() * .05})`; ctx.fillRect(rnd() * 1600, rnd() * 1200, 3, 3); }
     ctx.translate(800, 600); ctx.rotate((s ? 4 : -6) * Math.PI / 180);
     const W = 1100, H = W * 54 / 85.6;
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 30;

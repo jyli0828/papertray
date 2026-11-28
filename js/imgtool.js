@@ -111,7 +111,8 @@ onSample($('#it-sample'), async () => {
     const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, i ? '#1d4fb8' : '#0b7a6b'); g.addColorStop(1, i ? '#f2a65a' : '#ffd84d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     const img = c.getImageData(0, 0, w, h), d = img.data;
-    for (let p = 0; p < d.length; p += 4) { const n = (Math.random() - .5) * 30; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
+    const rnd = seededRandom(i + 1);
+    for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 30; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
     c.putImageData(img, 0, 0);
     c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `700 ${w / 10}px sans-serif`; c.fillText(`Photo ${i + 1}`, w * .08, h * .88);
     const blob = await canvasBlob(cv, 'image/jpeg', .95);

@@ -298,7 +298,8 @@ $('#ocr-sample').addEventListener('click', async e => {
     }
     ctx.restore();
     const img = ctx.getImageData(0, 0, W, H), d = img.data;
-    for (let p = 0; p < d.length; p += 4) { const n = (Math.random() - .5) * 18; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
+    const rnd = seededRandom(); // the same grain each time (see seededRandom() in core.js)
+    for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 18; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
     ctx.putImageData(img, 0, 0);
     const blob = await canvasBlob(cv, 'image/jpeg', .85); cv.width = cv.height = 0;
     await loadOcr([await imagesToPdf([new File([blob], '範例掃描檔.jpg', { type: 'image/jpeg' })], '範例掃描檔.pdf')]);

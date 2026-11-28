@@ -983,6 +983,17 @@ async function makeSample(title, pages, color) {
   }
   return doc.save();
 }
+/* Numbers that look random (0 <= x < 1) but are the same on every run (mulberry32), for the grain of the samples: a
+   sample is then the same picture each time, and a test on it passes or fails the same way. With Math.random the OCR
+   sample's title was misread on GitHub's runners in 2 of 3 runs, and never here. */
+function seededRandom(seed = 1) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0; let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 async function makePhotoSample() {
   const doc = await PDFDocument.create();
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -998,7 +1009,8 @@ async function makePhotoSample() {
       ctx.beginPath(); ctx.arc((k * 173) % 1400, (k * 311) % 1000, 40 + (k * 13) % 160, 0, 7); ctx.fill();
     }
     const img = ctx.getImageData(0, 0, 1400, 1000); const d = img.data;
-    for (let p = 0; p < d.length; p += 4) { const n = (Math.random() - .5) * 46; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
+    const rnd = seededRandom(i + 1);
+    for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 46; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
     ctx.putImageData(img, 0, 0);
     const emb = await embedCanvasImage(doc, cv); cv.width = cv.height = 0;
     const p = doc.addPage([595.28, 841.89]);
