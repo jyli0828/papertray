@@ -224,7 +224,8 @@ onSample($('#um-sample'), async () => {
   const hill = (col, base, amp, f) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 20) c.lineTo(x, base + Math.sin(x * f) * amp + Math.sin(x * f * 2.7) * amp * .3); c.lineTo(W, H); c.fill(); };
   hill('#6f8fa8', 600, 60, .004); hill('#4f6e5a', 700, 45, .006); hill('#2f4a36', 820, 35, .009);
   const img = c.getImageData(0, 0, W, H), d = img.data;
-  for (let p = 0; p < d.length; p += 4) { const n = (Math.random() - .5) * 18; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
+  const rnd = seededRandom();
+  for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 18; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
   c.putImageData(img, 0, 0);
   c.save(); c.translate(W / 2, H / 2); c.rotate(-.18);
   c.font = '700 120px sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText('© SAMPLE PHOTO', 0, 40);
