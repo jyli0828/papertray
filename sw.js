@@ -5,16 +5,19 @@
    rest go to the network as usual (offline, system fonts are used instead). */
 const CACHE = 'papertray-v2';
 /* Kept from the first visit: the page and every file it links to (its scripts, styles and icons, read from
-   index.html so a new js/ file needs no entry here), then the libraries nearly every tool needs (about 0.6 MB as
-   sent). OCR, qpdf and HEIC (about 11 MB together) are cached the first time they are used, so a phone is not made
-   to fetch them up front.
+   index.html so a new js/ file needs no entry here), then the libraries nearly every tool needs (about 0.9 MB as
+   sent). They include pdf.js's decoders for JBIG2 and fax (most black-and-white scans) and JPEG 2000 pictures and
+   its colour converter: since pdf.js 5 these are WebAssembly files of their own, not part of the worker, and offline
+   without them such a picture cannot be drawn at all. OCR, qpdf and HEIC (about 11 MB together) are cached the first
+   time they are used, so a phone is not made to fetch them up front.
    The page's own files were fetched just before this runs: they are checked with the server ('no-cache'), not
    fetched again, so the copies kept are the server's current ones without a second download. The libraries come
    after this worker is in charge, one at a time, pdf.js first (see cacheLibs()): fetched during installing, they
    competed with the page fetching the same files for the user's first PDF, and on a slow phone network that first
    PDF took 5–7 s to open instead of under 3. */
 const PAGE = ['./', 'index.html'];
-const LIBS = ['lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/pdf-lib.min.js'];
+const LIBS = ['lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/pdf-lib.min.js',
+  'lib/wasm/jbig2.wasm', 'lib/wasm/openjpeg.wasm', 'lib/wasm/qcms_bg.wasm', 'lib/iccs/CGATS001Compat-v2-micro.icc'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const html = await (await fetch('index.html', { cache: 'no-cache' })).text();

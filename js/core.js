@@ -378,10 +378,12 @@ function pdfSlot(tab, ids, state, { blank, leave, extraSize }) {
   return slot;
 }
 /* pdf.js takes ownership of the bytes it is given. Pass owned = true only when nothing else needs them afterwards;
-   otherwise a copy goes to pdf.js. */
+   otherwise a copy goes to pdf.js. A file that cannot be opened is let go of here: its loading task would otherwise
+   keep the bytes on the shared worker, and the caller has nothing to close. */
 async function openPdfjs(bytes, owned) {
   await needPdfjs();
-  return await pdfjsLib.getDocument(pdfjsOpts(owned ? bytes : bytes.slice())).promise;
+  const task = pdfjsLib.getDocument(pdfjsOpts(owned ? bytes : bytes.slice()));
+  try { return await task.promise; } catch (e) { task.destroy(); throw e; }
 }
 /* Goes through the pages of a pdf.js document: page(pg, i) gets each page (pg is null for a page that cannot be
    read), batch() runs after each batch. Pages are asked for 50 at a time: asked one by one, each request waited

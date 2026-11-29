@@ -1846,7 +1846,8 @@ export default [
       await navigator.serviceWorker.ready;
       const own = [...document.querySelectorAll('script[src], link[href]')].map(e => new URL(e.src || e.href, location.href))
         .filter(u => u.origin === location.origin).map(u => u.pathname);
-      const need = [...new Set([...own, '/', '/index.html', '/lib/pdf.min.mjs', '/lib/pdf-lib.min.js', '/lib/pdf.worker.min.mjs'])];
+      const need = [...new Set([...own, '/', '/index.html', '/lib/pdf.min.mjs', '/lib/pdf-lib.min.js', '/lib/pdf.worker.min.mjs',
+        '/lib/wasm/jbig2.wasm', '/lib/wasm/openjpeg.wasm', '/lib/wasm/qcms_bg.wasm', '/lib/iccs/CGATS001Compat-v2-micro.icc'])];
       await T.until(async () => { const kept = await T.cachedPaths(); return need.every(p => kept.includes(p)); }, '快取完成', 20000);
       return `${need.length} 個檔案`;
     }
