@@ -48,15 +48,17 @@ let homeFiles = [];
 async function pdfFacts(f) {
   const { bytes, owned } = await fileBytes(f), out = { size: bytes.length, locked: hasEncrypt(bytes), pages: 0, scanned: false };
   if (out.locked) return out;
+  let pj = null;
   try {
-    const pj = await openPdfjs(bytes, owned); out.pages = pj.numPages; // size and locked are read first: owned bytes move to pdf.js
+    pj = await openPdfjs(bytes, owned); out.pages = pj.numPages; // size and locked are read first: owned bytes move to pdf.js
     let chars = 0;
     for (let i = 1; i <= Math.min(3, pj.numPages); i++) {
       const pg = await pj.getPage(i), tc = await pg.getTextContent();
       chars += tc.items.reduce((n, it) => n + (it.str || '').trim().length, 0); pg.cleanup();
     }
-    out.scanned = chars < 20; pj.loadingTask.destroy();
+    out.scanned = chars < 20;
   } catch (e) { out.broken = true; }
+  finally { if (pj) pj.loadingTask.destroy(); } // also when a page could not be read
   return out;
 }
 /* factsOf: pdfFacts() of the first PDFs, by file (see homeTakeFiles()). */

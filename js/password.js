@@ -29,8 +29,10 @@ async function pdfjsTry(bytes, password) {
   await needPdfjs();
   const opts = pdfjsOpts(bytes.slice());
   if (password != null) opts.password = password;
-  try { const pj = await pdfjsLib.getDocument(opts).promise; const n = pj.numPages; pj.loadingTask.destroy(); return { ok: true, pages: n }; }
+  const task = pdfjsLib.getDocument(opts); // closed either way: a wrong password would leave the file on the worker
+  try { return { ok: true, pages: (await task.promise).numPages }; }
   catch (e) { return { ok: false, need: e && e.name === 'PasswordException', wrong: e && e.code === 2 }; }
+  finally { task.destroy(); }
 }
 
 /* state: 'open' | 'restricted' | 'locked'. src is the file itself (on disk for a picked file), read again for each job. */
