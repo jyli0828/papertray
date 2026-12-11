@@ -43,7 +43,7 @@ function umAlgoFactory() {
     for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += hole[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
     return I;
   }
-  function solveLevel(img, hole, W, H, nnfInit, Wc, Hc, em, pmIters) {
+  function solveLevel(img, hole, W, H, nnfInit, Wc, Hc, em, pmIters, rMax = Infinity) {
     const r = 3, Wp = W + 2 * r, Hp = H + 2 * r, NP = Wp * Hp, W1 = W + 1;
     const I = integral(hole, W, H);
     const pimg = new Float32Array(NP * 3), phole = new Uint8Array(NP), srcOK = new Uint8Array(NP), isT = new Uint8Array(NP);
@@ -90,7 +90,7 @@ function umAlgoFactory() {
       }
       nnf[p] = q < 0 ? rnd() : q;
     }
-    const maxR = Math.max(W, H), n = tgt.length;
+    const maxR = Math.min(rMax, Math.max(W, H)), n = tgt.length;
     for (let e = 0; e < em; e++) {
       for (const p of tgt) nd[p] = dist(p, nnf[p], Infinity);
       for (let it = 0; it < pmIters; it++) {
@@ -167,8 +167,9 @@ function umAlgoFactory() {
       }
       // The full-size level only refines what the levels above found, and is the slowest: two rounds there change
       // pixels by about 2 levels on average, far less than two runs of the fill differ anyway (about 8, the search
-      // being random). Three rounds took a third longer.
-      nnf = solveLevel(F.img, F.hole, F.W, F.H, nnf, C.W, C.H, k === 0 ? 2 : 5, k === 0 ? 2 : 4);
+      // being random). Three rounds took a third longer. Its random search looks at most 16 px from the match found:
+      // farther, across the whole area, it took 10–20% more time and filled no better (see docs/development.md).
+      nnf = solveLevel(F.img, F.hole, F.W, F.H, nnf, C.W, C.H, k === 0 ? 2 : 5, k === 0 ? 2 : 4, k === 0 ? 16 : Infinity);
       if (!nnf) diffuseFill(F.img, F.hole, F.W, F.H);
     }
     for (let i = 0; i < N; i++) if (mask[i]) { px[i * 4] = img[i * 3]; px[i * 4 + 1] = img[i * 3 + 1]; px[i * 4 + 2] = img[i * 3 + 2]; }
