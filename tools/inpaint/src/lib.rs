@@ -146,11 +146,11 @@ impl Pad for PadU8 {
     fn set_hole(&mut self, _i: usize, ti: usize, v: [f32; 3]) { self.hv[ti * 3] = v[0]; self.hv[ti * 3 + 1] = v[1]; self.hv[ti * 3 + 2] = v[2]; }
 }
 
-/* One level of PatchMatch (solveLevel() in js/inpaint.js). nnf_init: the coarser level's matches (wc × hc), or None.
-   Gives this level's matches for the next finer level (an empty list when want_nnf is false), or None when there is
+/* One level of PatchMatch (solveLevel() in js/inpaint.js). nnf_init: the coarser level's matches (wc × hc), or None;
+   r_max: how far from the best match the random search looks at most. Gives this level's matches for the next finer level (an empty list when want_nnf is false), or None when there is
    nothing to copy from or nothing to fill; the filled pixels are written to pix. */
 #[allow(clippy::too_many_arguments)]
-fn solve_level(pix: &mut Pixels, hole: &[u8], w: usize, h: usize, nnf_init: Option<&[i32]>, wc: usize, hc: usize,
+fn solve_level(pix: &mut Pixels, hole: &[u8], w: usize, h: usize, nnf_init: Option<&[i32]>, wc: usize, hc: usize, r_max: usize,
                em: usize, pm_iters: usize, rng: &mut Rng, want_nnf: bool) -> Option<Vec<i32>> {
     let r: usize = 3; let wp = w + 2 * r; let hp = h + 2 * r; let np = wp * hp; let w1 = w + 1;
     // Targets: every pixel whose 7×7 patch touches the hole. Sources: patches wholly outside it and inside the picture,
@@ -195,7 +195,7 @@ fn solve_level(pix: &mut Pixels, hole: &[u8], w: usize, h: usize, nnf_init: Opti
     };
     if !full {
         let mut v = vec![0f32; np * 3]; fill_f32(&mut v);
-        return run_level(PadF32(v), pix, &kind, &src_ok, &tidx, &tgt, n, nth_src, nsrc, w, h, wp, hp, r, nnf_init, wc, hc, em, pm_iters, rng, want_nnf);
+        return run_level(PadF32(v), pix, &kind, &src_ok, &tidx, &tgt, n, nth_src, nsrc, w, h, wp, hp, r, nnf_init, wc, hc, r_max, em, pm_iters, rng, want_nnf);
     }
     let mut rgb = vec![0u8; np * 3]; let mut hv = vec![0f32; n * 3]; let mut edge: Vec<(u32, [f32; 3])> = Vec::new();
     for y in 0..hp {
@@ -209,13 +209,13 @@ fn solve_level(pix: &mut Pixels, hole: &[u8], w: usize, h: usize, nnf_init: Opti
             } else if let Pixels::Full { px, .. } = pix { let t = p * 3; rgb[t] = px[si * 4]; rgb[t + 1] = px[si * 4 + 1]; rgb[t + 2] = px[si * 4 + 2]; }
         }
     }
-    run_level(PadU8 { rgb, hv, edge }, pix, &kind, &src_ok, &tidx, &tgt, n, nth_src, nsrc, w, h, wp, hp, r, nnf_init, wc, hc, em, pm_iters, rng, want_nnf)
+    run_level(PadU8 { rgb, hv, edge }, pix, &kind, &src_ok, &tidx, &tgt, n, nth_src, nsrc, w, h, wp, hp, r, nnf_init, wc, hc, r_max, em, pm_iters, rng, want_nnf)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run_level<P: Pad>(mut pad: P, pix: &mut Pixels, kind: &[u8], src_ok: &[u8], tidx: &[u32], tgt: &[u32], n: usize,
                      nth_src: impl Fn(usize) -> usize, nsrc: usize, w: usize, h: usize, wp: usize, hp: usize, r: usize,
-                     nnf_init: Option<&[i32]>, wc: usize, hc: usize, em: usize, pm_iters: usize, rng: &mut Rng, want_nnf: bool) -> Option<Vec<i32>> {
+                     nnf_init: Option<&[i32]>, wc: usize, hc: usize, r_max: usize, em: usize, pm_iters: usize, rng: &mut Rng, want_nnf: bool) -> Option<Vec<i32>> {
     let np = wp * hp;
     let mut offs: Vec<isize> = Vec::with_capacity(49);
     let ri = r as isize;
@@ -250,7 +250,7 @@ fn run_level<P: Pad>(mut pad: P, pix: &mut Pixels, kind: &[u8], src_ok: &[u8], t
         }
         nnf[ti] = if q < 0 { nth_src((rng.next() * nsrc as f64) as usize) as i32 } else { q as i32 };
     }
-    let max_r = w.max(h); let npi = np as i64;
+    let max_r = w.max(h).min(r_max); let npi = np as i64;
     for _e in 0..em {
         for ti in 0..n { nd[ti] = dist(&pad, tgt[ti] as usize, nnf[ti] as usize, f64::INFINITY) as f32; }
         for it in 0..pm_iters {
@@ -345,26 +345,26 @@ fn fill_region_impl(px: &mut [u8], mask: &[u8], w: usize, h: usize, seed: u32) {
         let mut img: Vec<f32> = (0..w * h).flat_map(|i| rgb(px, i)).collect();
         diffuse_fill(&mut img, mask, w, h);
         let mut pix = Pixels::Own(&mut img);
-        solve_level(&mut pix, mask, w, h, None, 0, 0, 8, 6, &mut rng, false);
+        solve_level(&mut pix, mask, w, h, None, 0, 0, usize::MAX, 8, 6, &mut rng, false);
         let mut out = Pixels::Full { px: &mut *px, coarse: &Level { img: Vec::new(), hole: Vec::new(), w: 1, h: 1 } };
         for i in 0..w * h { if mask[i] != 0 { out.set(i, [img[i * 3], img[i * 3 + 1], img[i * 3 + 2]]); } }
         return;
     }
     let mut c = levels.pop().unwrap();
     diffuse_fill(&mut c.img, &c.hole, c.w, c.h);
-    let mut nnf = solve_level(&mut Pixels::Own(&mut c.img), &c.hole, c.w, c.h, None, 0, 0, 8, 6, &mut rng, true);
+    let mut nnf = solve_level(&mut Pixels::Own(&mut c.img), &c.hole, c.w, c.h, None, 0, 0, usize::MAX, 8, 6, &mut rng, true);
     while let Some(mut f) = levels.pop() {
         for y in 0..f.h { for x in 0..f.w {
             let i = y * f.w + x; if f.hole[i] == 0 { continue; }
             let ci = (c.h - 1).min(y >> 1) * c.w + (c.w - 1).min(x >> 1);
             f.img[i * 3] = c.img[ci * 3]; f.img[i * 3 + 1] = c.img[ci * 3 + 1]; f.img[i * 3 + 2] = c.img[ci * 3 + 2];
         } }
-        nnf = solve_level(&mut Pixels::Own(&mut f.img), &f.hole, f.w, f.h, nnf.as_deref(), c.w, c.h, 5, 4, &mut rng, true);
+        nnf = solve_level(&mut Pixels::Own(&mut f.img), &f.hole, f.w, f.h, nnf.as_deref(), c.w, c.h, usize::MAX, 5, 4, &mut rng, true);
         if nnf.is_none() { diffuse_fill(&mut f.img, &f.hole, f.w, f.h); }
         c = f; // the coarser one goes
     }
-    // Full size: two rounds (see fillRegion() in js/inpaint.js).
-    let done = solve_level(&mut Pixels::Full { px: &mut *px, coarse: &c }, mask, w, h, nnf.as_deref(), c.w, c.h, 2, 2, &mut rng, false);
+    // Full size: two rounds, searching at most 16 px from the match (see fillRegion() in js/inpaint.js).
+    let done = solve_level(&mut Pixels::Full { px: &mut *px, coarse: &c }, mask, w, h, nnf.as_deref(), c.w, c.h, 16, 2, 2, &mut rng, false);
     if done.is_none() { // nothing to copy from: the marked pixels are the coarser level's, spread inwards
         let mut img: Vec<f32> = { let p = Pixels::Full { px: &mut *px, coarse: &c }; (0..w * h).flat_map(|i| p.get(i, w, mask)).collect() };
         diffuse_fill(&mut img, mask, w, h);
