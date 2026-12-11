@@ -1,0 +1,16 @@
+# 去浮水印的補圖演算法（js/inpaint.js 的 fillRegion）的 Rust 版，編成 WebAssembly：見 build.sh。
+[package]
+name = "inpaint"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -20,3 +20,7 @@ desktop.ini
 
 # 測試執行中的標記（tests/run.mjs 結束時自動刪除）
 tests/.running-*
+
+# tools/inpaint 的 Rust 編譯暫存
+tools/inpaint/target/
+tools/inpaint/Cargo.lock

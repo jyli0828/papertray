@@ -58,7 +58,7 @@
 
 ## 開發
 
-沒有建置步驟、沒有套件要安裝（只需要 Node 22 以上；打包和產生圖示用 Python 3）：改完存檔、重新整理瀏覽器就看得到。
+沒有建置步驟、沒有套件要安裝（只需要 Node 22 以上；打包和產生圖示用 Python 3）：改完存檔、重新整理瀏覽器就看得到。唯一的例外是去浮水印補圖的 Rust 版 `tools/inpaint/`：改了它要用 Rust 重新編譯（`sh tools/inpaint/build.sh`），編好的 `js/inpaint-wasm.js` 已經在版本控制裡，平常用不到 Rust。
 
 ```powershell
 node tools/serve.mjs           # 本機執行，打開 http://localhost:8000（不快取）
@@ -76,7 +76,7 @@ lib/            第三方函式庫的本機副本（PDF、OCR、密碼、HEIC）
 icons/          網站與 App 圖示
 sw.js           離線使用；manifest.webmanifest 讓它能安裝成 App
 tests/          瀏覽器自動化測試
-tools/          本機伺服器、打包、產生圖示等腳本
+tools/          本機伺服器、打包、產生圖示等腳本；inpaint/ 是去浮水印補圖的 Rust 版（編成 WebAssembly）
 docs/           說明文件
 .github/        GitHub Actions：測試與發布
 .claude/        Claude Code 的設定：改檔時的檢查、完整測試、效能測量、更新函式庫

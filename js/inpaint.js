@@ -173,5 +173,15 @@ function umAlgoFactory() {
     }
     for (let i = 0; i < N; i++) if (mask[i]) { px[i * 4] = img[i * 3]; px[i * 4 + 1] = img[i * 3 + 1]; px[i * 4 + 2] = img[i * 3 + 2]; }
   }
-  return { fillRegion };
+  /* The same fill in WebAssembly (tools/inpaint/src/lib.rs, built into js/inpaint-wasm.js), given the compiled module:
+     about twice as fast, with the memory of the JavaScript at most, and the same pixels for the same random numbers
+     (mulberry32 of the seed where this calls Math.random; a test compares the two). A fresh instance each time, so its
+     memory goes with it. px (RGBA) is changed only once the fill has finished. */
+  async function fillWasm(mod, px, mask, W, H) {
+    const X = (await WebAssembly.instantiate(mod)).exports, n = W * H, pp = X.alloc(n * 4), mp = X.alloc(n);
+    new Uint8Array(X.memory.buffer, pp, n * 4).set(px); new Uint8Array(X.memory.buffer, mp, n).set(mask);
+    X.fill_region(pp, mp, W, H, (Math.random() * 4294967296) >>> 0);
+    px.set(new Uint8Array(X.memory.buffer, pp, n * 4)); // the memory may have grown during the fill: a new view
+  }
+  return { fillRegion, fillWasm };
 }
