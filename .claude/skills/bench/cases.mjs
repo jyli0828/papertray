@@ -159,22 +159,13 @@ const all = [
       await needPdfLib(); showTab('ocr'); const bytes = await makeSample('O', 1000, [.1, .2, .3]);
       return await measure(3, null, async () => { await loadOcr([pdfFile(bytes.slice(), 'o.pdf')]); });
   `) },
-  ...[[1200, 40], [2500, 60]].map(([SW, ST]) => ({ name: `bench: 去浮水印（一筆 ${SW}×${ST} px）`, timeout: 600000, run: code(`
-      // The area removeMarked() hands to runFill(): the stroke plus 0.75 of its length on every side, on a photo-like
-      // picture (gradients, soft blobs, grain; the same pixels every run).
-      const SW = ${SW}, ST = ${ST}, pad = Math.max(48, Math.round(SW * .75)), W = SW + 2 * pad, H = ST + 2 * pad;
-      let a = 7; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-      const px = new Uint8ClampedArray(W * H * 4), blobs = Array.from({ length: 40 }, () => [rnd() * W, rnd() * H, 60 + rnd() * 300, rnd() * 255, rnd() * 255, rnd() * 255]);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        let r = 40 + 180 * x / W, g = 90 + 100 * y / H, b = 160 - 80 * x / W;
-        for (const [cx, cy, rad, br, bg, bb] of blobs) { const d = Math.hypot(x - cx, y - cy); if (d < rad) { const k = .35 * (1 - d / rad); r += (br - r) * k; g += (bg - g) * k; b += (bb - b) * k; } }
-        const n = (rnd() - .5) * 16, o = (y * W + x) * 4; px[o] = r + n; px[o + 1] = g + n; px[o + 2] = b + n; px[o + 3] = 255;
-      }
-      const mask = new Uint8Array(W * H);
-      for (let y = pad; y < pad + ST; y++) for (let x = pad; x < pad + SW; x++) mask[y * W + x] = 1;
-      let copy;
-      const t = await measure(3, () => { copy = px.slice(); }, async () => { await runFill(copy, mask, W, H); });
-      return t + ' · 範圍 ' + W + '×' + H;
+  ...[[1200, 40], [2500, 60]].map(([SW, ST]) => ({ name: `bench: 去浮水印（12 MP 照片，一筆 ${SW}×${ST} px）`, timeout: 600000, run: code(`
+      // The whole of 「移除」: reading the area around the stroke, the fill, putting it back, keeping it for undo.
+      showTab('unmark'); await loadUm([await photo(4000, 3000, 3)]); await T.until(() => um.w === 4000, '照片');
+      const SW = ${SW}, ST = ${ST}, x0 = (4000 - SW) / 2, y = 1500;
+      return await measure(3, () => {
+        um.history = []; $('#um-size').value = ST * um.scale; umStroke([x0, y], [x0 + SW, y]);
+      }, async () => { T.click('#um-go'); await T.idle('#um-go'); T.eq(um.history.length, 1, '已補圖'); });
   `) })),
 ];
 const only = (process.env.ONLY || '').split(',').filter(Boolean);

@@ -115,9 +115,11 @@ papertray/
 
 **讀像素的畫布**：畫完只讀一次像素（`getImageData`）的畫布不要設 `willReadFrequently`。Chrome 的畫布是讀像素時才真正畫出來，在處理器上畫比在顯示卡上慢：300 dpi 的頁面約慢三分之一，裁白邊 200 頁 6.3 秒對 4.7 秒。改用顯示卡畫的結果，很淡很細的線反鋸齒會略有不同（裁白邊的範圍可能差 1–2 pt）。同一張畫布要反覆讀寫的（校正翻拍、去浮水印）才設。掃描頁的時間大多花在 pdf.js 背景程式解碼 JPEG，畫布換哪種都一樣；PDF.js 6 改用瀏覽器內建的解碼器（`ImageDecoder`）後，裁白邊 40 頁掃描 1.7 → 0.8 秒、選取空白頁 30 頁掃描 1.9 → 0.8 秒。
 
-**去浮水印的補圖**：實際執行的是 Rust 寫的 WebAssembly 版（`tools/inpaint/src/lib.rs` → `js/inpaint-wasm.js`），在背景程式裡跑，每次用新的實例、做完就結束背景程式，記憶體跟著釋放。它和 `inpaint.js` 的 `fillRegion()` 是同一個演算法：給同樣的亂數（`Math.random` 換成 mulberry32），兩版補出的每個像素都相同，測試「WebAssembly 版和 JavaScript 版補出一樣的像素」會比對。所以**改演算法時兩邊都要改**，改完執行 `sh tools/inpaint/build.sh`（需要 Rust：`rustup target add wasm32-unknown-unknown`；Windows 上可以在 WSL 裡執行），再跑 `node tests/run.mjs 去浮水印`。瀏覽器編譯不了這個模組時（沒有 WebAssembly 或不支援 SIMD，例如較舊的 Safari），或它執行失敗時，改用 `inpaint.js`。效能（bench「去浮水印」，Chrome）：一筆 1200×40 px 2.2 → 1.1 秒，2500×60 px 7.4 → 3.8 秒；記憶體峰值和 JavaScript 版相當或更低：全尺寸那一層沒塗到的像素存成位元組（JavaScript 存 4 倍大的浮點數），累加只給要補的像素，粗的層用完就放掉。
+**去浮水印的補圖**：實際執行的是 Rust 寫的 WebAssembly 版（`tools/inpaint/src/lib.rs` → `js/inpaint-wasm.js`），在背景程式裡跑，每次用新的實例、做完就結束背景程式，記憶體跟著釋放。它和 `inpaint.js` 的 `fillRegion()` 是同一個演算法：給同樣的亂數（`Math.random` 換成 mulberry32），兩版補出的每個像素都相同，測試「WebAssembly 版和 JavaScript 版補出一樣的像素」會比對。所以**改演算法時兩邊都要改**，改完執行 `sh tools/inpaint/build.sh`（需要 Rust：`rustup target add wasm32-unknown-unknown`；Windows 上可以在 WSL 裡執行），再跑 `node tests/run.mjs 去浮水印`。瀏覽器編譯不了這個模組時（沒有 WebAssembly 或不支援 SIMD，例如較舊的 Safari），或它執行失敗時，改用 `inpaint.js`。改成 WebAssembly 時量的補圖本身（Chrome）：一筆 1200×40 px 2.2 → 1.1 秒，2500×60 px 7.4 → 3.8 秒；記憶體峰值和 JavaScript 版相當或更低：全尺寸那一層沒塗到的像素存成位元組（JavaScript 存 4 倍大的浮點數），累加只給要補的像素，粗的層用完就放掉。
 
-演算法本身（`inpaint.js`）：多層的 PatchMatch，時間幾乎只看塗了多大面積（12 MP 照片塗一筆約 6 秒），和找補丁的範圍大小關係不大。搜尋是隨機的，同一處補兩次本來就不完全一樣（平均每個值差約 8）。要改輪數或範圍時，先用固定的 `Math.random` 比較新舊結果：最細一層從 3 輪改成 2 輪只差約 2，快了約 32%；較粗的幾層少算一輪會差到和重跑一樣大，畫面結構會變，所以沒改。微調 `dist()` 的寫法（定型陣列、預先乘 3）結果完全相同但反而變慢。
+演算法本身（`inpaint.js`）：多層的 PatchMatch，時間主要看塗了多大面積，範圍大小影響較小。
+
+**補圖的範圍**（`removeMarked()`）：塗抹處四周留長邊的 0.75 倍，最多 400 px，補丁從這裡找。原本沒有上限，一筆 2500 px 長的線在 12 MP 照片上要讀、複製、存進「復原」整整 24 MP。用 12 MP 的合成照片（天空、樹林、房子、草地）塗掉已知的像素比較：400 px 在七種筆畫裡五種誤差持平或更低，斜線略差（7.5 → 8.0）；200 px，或依筆畫粗細決定的邊（3 倍粗細加 64），長筆畫明顯變差（地平線 19.6 → 22–23）。整個「移除」（bench「去浮水印」）：一筆 1200×40 px 1.05 → 0.85 秒，2500×60 px 3.3 → 2.6 秒，記憶體峰值 +220 → +80 MB、+400 → +130 MB。搜尋是隨機的，同一處補兩次本來就不完全一樣（平均每個值差約 8）。要改輪數或範圍時，先用固定的 `Math.random` 比較新舊結果：最細一層從 3 輪改成 2 輪只差約 2，快了約 32%；較粗的幾層少算一輪會差到和重跑一樣大，畫面結構會變，所以沒改。微調 `dist()` 的寫法（定型陣列、預先乘 3）結果完全相同但反而變慢。
 
 **開啟時不要量版面**：最上層執行的程式（綁定按鈕、初始化工具）不要讀 `clientWidth`、`offsetLeft`、`scrollWidth` 這類版面數值，也不要畫隱藏分頁的預覽：頁面還沒載完就逼瀏覽器排版一次，原本光這樣就讓開啟慢了 70 ms（腳本全部只要約 20 ms）。要量就等 `showTab()` 打開那個分頁，或放進 `requestAnimationFrame`。
 
