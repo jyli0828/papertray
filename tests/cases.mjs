@@ -672,6 +672,34 @@ export default [
       T.eq(um.history.length, 1, '可以復原');
     }
   },
+  {
+    name: '去浮水印：WebAssembly 版和 JavaScript 版補出一樣的像素',
+    async run() {
+      // tools/inpaint/src/lib.rs must stay the same algorithm as fillRegion() in js/inpaint.js: given the same random
+      // numbers (mulberry32, seededRandom() here) they fill every pixel alike. A picture of several levels with a stroke
+      // in it, and one with a stroke along its top left edge (the border copies of marked pixels).
+      const mod = await umWasmModule();
+      T.ok(mod, '編譯不了 WebAssembly 版（js/inpaint-wasm.js）');
+      const A = umAlgoFactory(), real = Math.random;
+      for (const [W, H, x0, y0, sw, sh] of [[400, 260, 120, 100, 160, 14], [300, 200, 0, 0, 90, 8]]) {
+        const px = new Uint8ClampedArray(W * H * 4), mask = new Uint8Array(W * H), rnd = seededRandom(5);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4, n = (rnd() - .5) * 20;
+          px[o] = 60 + 150 * x / W + n; px[o + 1] = 200 - 120 * y / H + n; px[o + 2] = 90 + 60 * Math.sin(x / 17) + n; px[o + 3] = 255;
+        }
+        for (let y = y0; y < y0 + sh; y++) for (let x = x0; x < x0 + sw; x++) mask[y * W + x] = 1;
+        const js = px.slice(), wa = px.slice();
+        Math.random = seededRandom(9);
+        try { A.fillRegion(js, mask, W, H); } finally { Math.random = real; }
+        Math.random = () => 9 / 4294967296; // fillWasm's seed: 9
+        try { await A.fillWasm(mod, wa, mask, W, H); } finally { Math.random = real; }
+        let diff = 0, changed = 0;
+        for (let i = 0; i < W * H; i++) for (let c = 0; c < 4; c++) { diff += js[i * 4 + c] !== wa[i * 4 + c]; if (mask[i]) changed += js[i * 4 + c] !== px[i * 4 + c]; }
+        T.eq(diff, 0, `${W}×${H}：兩版不同的值`);
+        T.ok(changed > sw * sh, `${W}×${H}：塗抹的地方沒有被補上（${changed}）`);
+      }
+    }
+  },
 
   {
     name: '選擇檔案：每個 PDF 工具都收得下使用者選的檔案（File）',

@@ -1,6 +1,6 @@
 # 開發說明
 
-紙匣沒有建置步驟、沒有套件管理、沒有框架：一個 `index.html`、一份 CSS、一組一般的 `<script>`，加上 `lib/` 裡的第三方函式庫。改完存檔、重新整理瀏覽器就看得到。
+紙匣沒有建置步驟、沒有套件管理、沒有框架：一個 `index.html`、一份 CSS、一組一般的 `<script>`，加上 `lib/` 裡的第三方函式庫。改完存檔、重新整理瀏覽器就看得到。例外只有去浮水印補圖的 Rust 版（`tools/inpaint/`，見「去浮水印的補圖」）：改它要重新編譯，編好的 `js/inpaint-wasm.js` 在版本控制裡。
 
 ## 執行
 
@@ -33,6 +33,7 @@ papertray/
 │  ├─ serve.mjs         本機伺服器（不快取），tests/run.mjs 也用它
 │  ├─ build.py          打包成單一檔案（dist/）
 │  ├─ make_icons.py     從 icons/icon.svg 的圖形畫出 icons/ 裡的 PNG
+│  ├─ inpaint/          去浮水印補圖的 Rust 版（src/lib.rs）；build.sh 編成 WebAssembly，寫成 js/inpaint-wasm.js
 │  └─ wasm_to_js.py     更新 qpdf 時，把 qpdf.wasm 轉成 lib/qpdf/qpdf.wasm.js
 ├─ tests/               自動化測試：run.mjs（執行）、cases.mjs（測試案例）、helpers.js（頁面裡的輔助函式）
 ├─ docs/                說明文件
@@ -56,7 +57,8 @@ papertray/
 |---|---|
 | `core.js` | 共用基礎，必須第一個載入。見下方「共用機制」 |
 | `samples.js` | 「合併」首頁的兩份範例檔（預先產生的 base64，開啟時不必載入函式庫） |
-| `inpaint.js` | 去浮水印的補圖演算法（會被包成 Web Worker） |
+| `inpaint-wasm.js` | 去浮水印補圖的 WebAssembly 版（`tools/inpaint/build.sh` 產生，base64；不要手改） |
+| `inpaint.js` | 去浮水印的補圖演算法（會被包成 Web Worker）；瀏覽器跑不了 WebAssembly 版時用它 |
 | `preview.js` | 放大檢視頁面、預覽結果 |
 | `merge.js` | 合併（依序或雙面掃描交錯） |
 | `split.js` | 拆分 |
@@ -113,7 +115,9 @@ papertray/
 
 **讀像素的畫布**：畫完只讀一次像素（`getImageData`）的畫布不要設 `willReadFrequently`。Chrome 的畫布是讀像素時才真正畫出來，在處理器上畫比在顯示卡上慢：300 dpi 的頁面約慢三分之一，裁白邊 200 頁 6.3 秒對 4.7 秒。改用顯示卡畫的結果，很淡很細的線反鋸齒會略有不同（裁白邊的範圍可能差 1–2 pt）。同一張畫布要反覆讀寫的（校正翻拍、去浮水印）才設。掃描頁的時間大多花在 pdf.js 背景程式解碼 JPEG，畫布換哪種都一樣；PDF.js 6 改用瀏覽器內建的解碼器（`ImageDecoder`）後，裁白邊 40 頁掃描 1.7 → 0.8 秒、選取空白頁 30 頁掃描 1.9 → 0.8 秒。
 
-**去浮水印的補圖**（`inpaint.js`）：多層的 PatchMatch，時間幾乎只看塗了多大面積（12 MP 照片塗一筆約 6 秒），和找補丁的範圍大小關係不大。搜尋是隨機的，同一處補兩次本來就不完全一樣（平均每個值差約 8）。要改輪數或範圍時，先用固定的 `Math.random` 比較新舊結果：最細一層從 3 輪改成 2 輪只差約 2，快了約 32%；較粗的幾層少算一輪會差到和重跑一樣大，畫面結構會變，所以沒改。微調 `dist()` 的寫法（定型陣列、預先乘 3）結果完全相同但反而變慢。
+**去浮水印的補圖**：實際執行的是 Rust 寫的 WebAssembly 版（`tools/inpaint/src/lib.rs` → `js/inpaint-wasm.js`），在背景程式裡跑，每次用新的實例、做完就結束背景程式，記憶體跟著釋放。它和 `inpaint.js` 的 `fillRegion()` 是同一個演算法：給同樣的亂數（`Math.random` 換成 mulberry32），兩版補出的每個像素都相同，測試「WebAssembly 版和 JavaScript 版補出一樣的像素」會比對。所以**改演算法時兩邊都要改**，改完執行 `sh tools/inpaint/build.sh`（需要 Rust：`rustup target add wasm32-unknown-unknown`；Windows 上可以在 WSL 裡執行），再跑 `node tests/run.mjs 去浮水印`。瀏覽器編譯不了這個模組時（沒有 WebAssembly 或不支援 SIMD，例如較舊的 Safari），或它執行失敗時，改用 `inpaint.js`。效能（bench「去浮水印」，Chrome）：一筆 1200×40 px 2.2 → 1.1 秒，2500×60 px 7.4 → 3.8 秒；記憶體峰值和 JavaScript 版相當或更低：全尺寸那一層沒塗到的像素存成位元組（JavaScript 存 4 倍大的浮點數），累加只給要補的像素，粗的層用完就放掉。
+
+演算法本身（`inpaint.js`）：多層的 PatchMatch，時間幾乎只看塗了多大面積（12 MP 照片塗一筆約 6 秒），和找補丁的範圍大小關係不大。搜尋是隨機的，同一處補兩次本來就不完全一樣（平均每個值差約 8）。要改輪數或範圍時，先用固定的 `Math.random` 比較新舊結果：最細一層從 3 輪改成 2 輪只差約 2，快了約 32%；較粗的幾層少算一輪會差到和重跑一樣大，畫面結構會變，所以沒改。微調 `dist()` 的寫法（定型陣列、預先乘 3）結果完全相同但反而變慢。
 
 **開啟時不要量版面**：最上層執行的程式（綁定按鈕、初始化工具）不要讀 `clientWidth`、`offsetLeft`、`scrollWidth` 這類版面數值，也不要畫隱藏分頁的預覽：頁面還沒載完就逼瀏覽器排版一次，原本光這樣就讓開啟慢了 70 ms（腳本全部只要約 20 ms）。要量就等 `showTab()` 打開那個分頁，或放進 `requestAnimationFrame`。
 

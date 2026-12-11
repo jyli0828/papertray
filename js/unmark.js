@@ -124,29 +124,50 @@ function dilateMask(mask, W, H, r) {
 }
 function makeUmWorker() {
   try {
-    const code = `const A=(${umAlgoFactory.toString()})();self.onmessage=e=>{const d=e.data;try{A.fillRegion(d.px,d.mask,d.W,d.H);self.postMessage({ok:true,px:d.px},[d.px.buffer]);}catch(err){self.postMessage({ok:false,msg:String(err&&err.message||err)});}};`;
+    // With the WebAssembly module (d.mod) the fill runs in it, else, or should it fail (out of memory), in JavaScript.
+    const code = `const A=(${umAlgoFactory.toString()})();self.onmessage=async e=>{const d=e.data;try{if(d.mod){try{await A.fillWasm(d.mod,d.px,d.mask,d.W,d.H);}catch(err){A.fillRegion(d.px,d.mask,d.W,d.H);}}else A.fillRegion(d.px,d.mask,d.W,d.H);self.postMessage({ok:true,px:d.px},[d.px.buffer]);}catch(err){self.postMessage({ok:false,msg:String(err&&err.message||err)});}};`;
     return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
   } catch (e) { return null; }
 }
+/* The WebAssembly fill (js/inpaint-wasm.js), compiled the first time something is removed; null where the browser
+   cannot compile it (no WebAssembly, or no SIMD in it: older Safari), and the JavaScript fill is used. */
+let umWasm;
+const umWasmModule = () => umWasm || (umWasm = (async () => {
+  try {
+    const bytes = Uint8Array.from(atob(window.INPAINT_WASM), c => c.charCodeAt(0));
+    window.INPAINT_WASM = null; // compiled, the text is not needed any more
+    return await WebAssembly.compile(bytes);
+  } catch (e) { return null; }
+})());
 let umWorker; // created the first time something is removed
-/* Cancelling stops the worker outright and starts a fresh one for next time. */
-function runFill(px, mask, W, H, signal) {
-  const local = a => { umAlgoFactory().fillRegion(a, mask, W, H); return a; };
+/* Cancelling stops the worker outright and starts a fresh one for next time. So does a fill in WebAssembly: a
+   module's memory never shrinks, and a worker kept for the next fill would hold the largest area filled so far. */
+async function runFill(px, mask, W, H, signal) {
+  const mod = await umWasmModule(), A = umAlgoFactory();
+  if (signal && signal.aborted) throw new Cancelled(); // cancelled while the module was being compiled
+  const local = async a => {
+    if (mod) { try { await A.fillWasm(mod, a, mask, W, H); return a; } catch (e) {} }
+    A.fillRegion(a, mask, W, H); return a;
+  };
   if (umWorker === undefined) umWorker = makeUmWorker();
-  if (!umWorker) return new Promise(r => setTimeout(() => r(local(px)), 30));
+  if (!umWorker) return new Promise((r, j) => setTimeout(() => local(px).then(r, j), 30));
   // px goes to the worker (and is gone from here); this copy is filled on the page instead if the worker dies.
   const copy = px.slice(), w = umWorker;
   return new Promise((resolve, reject) => {
     const onAbort = () => { w.terminate(); umWorker = undefined; reject(new Cancelled()); };
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
-    w.onmessage = e => { signal && signal.removeEventListener('abort', onAbort); e.data.ok ? resolve(e.data.px) : reject(new Error(e.data.msg)); };
+    w.onmessage = e => {
+      signal && signal.removeEventListener('abort', onAbort);
+      if (mod) { w.terminate(); umWorker = undefined; }
+      e.data.ok ? resolve(e.data.px) : reject(new Error(e.data.msg));
+    };
     w.onerror = () => {
       signal && signal.removeEventListener('abort', onAbort);
       try { w.terminate(); } catch (e) {}
       umWorker = null; // from now on, always on the page
-      setTimeout(() => { try { resolve(local(copy)); } catch (e) { reject(e); } }, 0);
+      setTimeout(() => local(copy).then(resolve, reject), 0);
     };
-    w.postMessage({ px, mask, W, H }, [px.buffer]);
+    w.postMessage({ px, mask, W, H, mod }, [px.buffer]);
   });
 }
 async function removeMarked(signal) {
