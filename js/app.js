@@ -71,6 +71,10 @@ if (PWA && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) 
   navigator.serviceWorker.register('sw.js')
     .then(() => navigator.serviceWorker.ready).then(reg => { if (reg.active) reg.active.postMessage('cache-libs'); }).catch(() => {});
 }
+/* The other language, named in itself (js/i18n.js). */
+$('#lang-btn').textContent = LANG === 'en' ? '中文' : 'English';
+$('#lang-btn').lang = LANG === 'en' ? 'zh-Hant' : 'en';
+$('#lang-btn').addEventListener('click', () => setLang(LANG === 'en' ? 'zh' : 'en'));
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('#install-app').hidden = false; });
 $('#install-app').addEventListener('click', async () => {
@@ -79,4 +83,4 @@ $('#install-app').addEventListener('click', async () => {
   try { await installPrompt.userChoice; } catch (e) {}
   installPrompt = null; $('#install-app').hidden = true;
 });
-window.addEventListener('appinstalled', () => { $('#install-app').hidden = true; toast('已安裝紙匣，可以從桌面或主畫面開啟'); });
+window.addEventListener('appinstalled', () => { $('#install-app').hidden = true; toast(tx('已安裝紙匣，可以從桌面或主畫面開啟')); });

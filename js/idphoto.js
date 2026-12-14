@@ -14,6 +14,8 @@ const PH_SPECS = {
 const PH_PAPER = { '4x6': { w: 101.6, h: 152.4, margin: 2.5, gap: 1.5, name: '4×6 相紙' }, a4: { w: 210, h: 297, margin: 10, gap: 3, name: 'A4' } };
 const ph = { file: null, bmp: null, cx: 0, cy: 0, k: 1, k0: 1, rot: 0, bright: 0, token: 0 };
 const PH_MAX_PX = 2400;
+// The default file name: 證件照-2吋.jpg; one the user typed is kept (see updatePhSummary()).
+const PH_FILE = tx('證件照@檔名');
 
 function phSpec() {
   const key = $('#ph-spec').value, s = PH_SPECS[key];
@@ -41,7 +43,7 @@ function phSheet() {
 /* ---------- the photo ---------- */
 async function loadPh(files) {
   const [f] = (await prepImages(files)).filter(isImage);
-  if (!f) { toast('請放入一張照片（JPG、PNG、HEIC）', 'err'); return; }
+  if (!f) { toast(tx('請放入一張照片（JPG、PNG、HEIC）'), 'err'); return; }
   // Decoded at most 2400 px on the long side, kept for the whole session (a 12 MP phone photo would be 48 MB, this
   // about 17 MB). A 2 吋 photo printed at 300 dpi is 413 × 531 px, so a head framed the usual way still has three
   // times the pixels it needs.
@@ -56,7 +58,7 @@ async function loadPh(files) {
       if (full) full.close();
       bmp = await createImageBitmap(f, { resizeWidth: Math.round(W * k), resizeHeight: Math.round(H * k), resizeQuality: 'high' });
     } else bmp = full || await createImageBitmap(f);
-  } catch (e) { toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err'); return; }
+  } catch (e) { toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err'); return; }
   if (ph.bmp && ph.bmp.close) ph.bmp.close();
   Object.assign(ph, { file: f, bmp });
   phReset();
@@ -113,8 +115,8 @@ function drawPhFrame() {
     for (const y of [g.top, g.top + g.min, g.top + g.max]) { ctx.beginPath(); ctx.moveTo(0, y * m); ctx.lineTo(cv.width, y * m); ctx.stroke(); }
     ctx.setLineDash([]); ctx.font = `600 ${11 * dpr}px ${getComputedStyle(document.body).fontFamily}`;
     const label = (t, y) => { ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(t, 4 * dpr, y); ctx.fillStyle = '#b3261e'; ctx.fillText(t, 4 * dpr, y); };
-    label('頭頂', g.top * m - 3 * dpr);
-    label('下巴', (g.top + g.max) * m + 13 * dpr);
+    label(tx('頭頂'), g.top * m - 3 * dpr);
+    label(tx('下巴'), (g.top + g.max) * m + 13 * dpr);
   }
   ctx.restore();
 }
@@ -136,7 +138,7 @@ async function drawPhSheet() {
     for (const c of L.cells) ctx.fillRect(c.x * k, c.y * k, L.s.w * k, L.s.h * k);
   }
   if ($('#ph-cut').checked) phCutLines(ctx, L, k);
-  $('#ph-sheet-hint').textContent = `${L.paper.name} · ${L.cells.length} 張`;
+  $('#ph-sheet-hint').textContent = tx('{paper} · {n} 張', { paper: tx(L.paper.name), n: L.cells.length });
   updatePhSummary(L);
 }
 function phCutLines(ctx, L, k) {
@@ -146,11 +148,11 @@ function phCutLines(ctx, L, k) {
 }
 function updatePhSummary(L) {
   const s = L.s;
-  $('#ph-summary').textContent = !L.cells.length ? '這個尺寸放不進這張紙'
-    : `${s.label} ${s.w / 10} × ${s.h / 10} cm · ${L.paper.name}排 ${L.cells.length} 張`;
-  setJobButton($('#ph-go'), { disabled: !ph.bmp || !L.cells.length, text: $('#ph-paper').value === 'a4' ? '產生 PDF' : '產生 JPG' });
+  $('#ph-summary').textContent = !L.cells.length ? tx('這個尺寸放不進這張紙')
+    : tx('{label} {w} × {h} cm · {paper}排 {n} 張', { label: tx(s.label), w: s.w / 10, h: s.h / 10, paper: tx(L.paper.name), n: L.cells.length });
+  setJobButton($('#ph-go'), { disabled: !ph.bmp || !L.cells.length, text: $('#ph-paper').value === 'a4' ? tx('產生 PDF') : tx('產生 JPG') });
   const name = $('#ph-name'), ext = $('#ph-paper').value === 'a4' ? '.pdf' : '.jpg';
-  if (/^證件照-.*\.(jpg|pdf)$/.test(name.value) || !name.value.trim()) name.value = `證件照-${s.label}${ext}`;
+  if ((name.value.startsWith(PH_FILE + '-') && /\.(jpg|pdf)$/.test(name.value)) || !name.value.trim()) name.value = `${PH_FILE}-${tx(s.label).replace(/ /g, '-')}${ext}`;
   else name.value = name.value.replace(/\.(jpg|jpeg|pdf)$/i, '') + ext;
 }
 let phFrameQueued = false;
@@ -213,7 +215,7 @@ function setJpegDpi(bytes, dpi) {
   }
   return bytes;
 }
-$('#ph-go').addEventListener('click', e => runJob(e.currentTarget, '產生中…', async () => {
+$('#ph-go').addEventListener('click', e => runJob(e.currentTarget, tx('產生中…'), async () => {
   const L = phSheet(), pxPerMm = 300 / 25.4, name = $('#ph-name').value.trim() || 'id-photo', cut = $('#ph-cut').checked;
   if (!ph.bmp || !L.cells.length) return;
   const tile = phTile(L.s, pxPerMm);
@@ -238,13 +240,13 @@ $('#ph-go').addEventListener('click', e => runJob(e.currentTarget, '產生中…
   const blob = await canvasBlob(cv, 'image/jpeg', .95); cv.width = cv.height = 0;
   const bytes = setJpegDpi(new Uint8Array(await blob.arrayBuffer()), 300);
   await deliver(new File([bytes], name.replace(/\.(jpe?g|pdf)$/i, '') + '.jpg', { type: 'image/jpeg' }), 'image', 'idphoto');
-  toast('列印時請選「4×6 相片」、「原尺寸／不要縮放」，印出來才是正確大小');
+  toast(tx('列印時請選「4×6 相片」、「原尺寸／不要縮放」，印出來才是正確大小'));
 }).catch(failToast('產生失敗')));
 
 /* ---------- wiring ---------- */
 bindInput($('#ph-input'), loadPh);
 acceptFiles($('#panel-idphoto'), $('#ph-drop'), loadPh);
-registerTarget('image', 'idphoto', '證件照', loadPh);
+registerTarget('image', 'idphoto', tx('證件照'), loadPh);
 registerTool('idphoto', { shown: drawPhAll }); // drawPhAll() skips a hidden panel
 registerHolder('idphoto', () => ph.bmp ? ph.bmp.width * ph.bmp.height * 4 + ph.file.size : 0, () => {
   if (ph.bmp && ph.bmp.close) ph.bmp.close();

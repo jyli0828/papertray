@@ -20,7 +20,7 @@ async function renderPreview() {
   if (pv.task) { try { pv.task.cancel(); } catch (e) {} pv.task = null; }
   $('#pv-prev').disabled = pv.i <= 0; $('#pv-next').disabled = pv.i >= pv.n - 1;
   $('#pv-prev').hidden = $('#pv-next').hidden = pv.n < 2;
-  $('#pv-title').textContent = `第 ${pv.i + 1} / ${pv.n} 頁`;
+  $('#pv-title').textContent = tx('第 {i} / {n} 頁', { i: pv.i + 1, n: pv.n });
   let info;
   try { info = await pv.get(pv.i); } catch (e) { return; }
   if (token !== pv.token || !info) return;
@@ -50,7 +50,7 @@ function stepPreview(d) { const j = pv.i + d; if (j < 0 || j >= pv.n) return; pv
 $('#pv-prev').addEventListener('click', () => stepPreview(-1));
 $('#pv-next').addEventListener('click', () => stepPreview(1));
 $('#pv-close').addEventListener('click', () => pvDlg.close());
-$('#pv-download').addEventListener('click', e => { if (pv.opts.download) busy(e.currentTarget, '準備中…', pv.opts.download); });
+$('#pv-download').addEventListener('click', e => { if (pv.opts.download) busy(e.currentTarget, tx('準備中…'), pv.opts.download); });
 $('#pv-copy').addEventListener('click', () => { if (pv.opts.copy) pv.opts.copy(); });
 /* The big picture (and a result's own decoded copy) is only needed while the preview is open. */
 function closePreviewResources() {
@@ -81,7 +81,7 @@ async function openResultPreview() {
   const download = () => saveFile(file.name, file);
   if (kind === 'text') {
     const text = (await file.text()).replace(/^\ufeff/, '');
-    openPreview(1, 0, async () => ({ text, label: `${file.name} · ${text.replace(/\s/g, '').length} 字` }), { download, copy: () => copyText(text) });
+    openPreview(1, 0, async () => ({ text, label: tx('{name} · {n} 字', { name: file.name, n: text.replace(/\s/g, '').length }) }), { download, copy: () => copyText(text) });
     return;
   }
   if (kind === 'image') {
@@ -91,7 +91,7 @@ async function openResultPreview() {
   }
   const { bytes, owned } = await fileBytes(file);
   const pj = await openPdfjs(bytes, owned);
-  const pages = i => pj.getPage(i + 1).then(page => ({ page, rotation: page.rotate, label: `${file.name} · 第 ${i + 1} / ${pj.numPages} 頁` }));
+  const pages = i => pj.getPage(i + 1).then(page => ({ page, rotation: page.rotate, label: tx('{name} · 第 {i} / {n} 頁', { name: file.name, i: i + 1, n: pj.numPages }) }));
   if (!inMemory(file)) { openPreview(pj.numPages, 0, pages, { download, onClose: () => pj.loadingTask.destroy() }); return; }
   // pdf.js now has its own copy, so the page lets go of the result's bytes while the preview is open: the file is held
   // once, not twice. They come back from pdf.js when the preview closes; until then file.lent makes readers wait.
@@ -105,19 +105,19 @@ async function openResultPreview() {
     onClose: giveBack
   });
 }
-$('#handoff-preview').addEventListener('click', e => busy(e.currentTarget, '開啟中…', openResultPreview).catch(failToast('無法預覽')));
-$('#handoff-download').addEventListener('click', e => { if (lastResult) busy(e.currentTarget, '準備中…', () => saveFile(lastResult.file.name, lastResult.file)); });
+$('#handoff-preview').addEventListener('click', e => busy(e.currentTarget, tx('開啟中…'), openResultPreview).catch(failToast('無法預覽')));
+$('#handoff-download').addEventListener('click', e => { if (lastResult) busy(e.currentTarget, tx('準備中…'), () => saveFile(lastResult.file.name, lastResult.file)); });
 $('#auto-dl').checked = autoDownload;
 $('#auto-dl').addEventListener('change', e => {
   autoDownload = e.target.checked;
   try { localStorage.setItem('papertray.autodl', autoDownload ? '1' : '0'); } catch (err) {}
-  toast(autoDownload ? '完成後會直接下載' : '完成後會先開啟預覽，不會自動下載');
+  toast(autoDownload ? tx('完成後會直接下載') : tx('完成後會先開啟預覽，不會自動下載'));
 });
 /* Copy to the clipboard; older browsers (or a page without clipboard permission) fall back to selecting the text. */
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast('已複製到剪貼簿'); return; } catch (e) {}
+  try { await navigator.clipboard.writeText(text); toast(tx('已複製到剪貼簿')); return; } catch (e) {}
   const ta = $('#pv-text');
   if (!ta.hidden) { ta.focus(); ta.select(); }
-  try { if (document.execCommand('copy')) { toast('已複製到剪貼簿'); return; } } catch (e) {}
-  toast('無法自動複製，文字已選取，請按 Ctrl+C');
+  try { if (document.execCommand('copy')) { toast(tx('已複製到剪貼簿')); return; } } catch (e) {}
+  toast(tx('無法自動複製，文字已選取，請按 Ctrl+C'));
 }

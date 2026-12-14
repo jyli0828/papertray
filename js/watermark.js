@@ -14,7 +14,7 @@ registerTool('watermark', { shown: () => { if (wm.pj) requestAnimationFrame(rend
 async function loadWm(files) {
   const o = await wmSlot.open(files[0]); if (!o || !await wmSlot.take(o)) return;
   wm.n = o.pj.numPages;
-  $('#wm-name').value = baseName(o.f.name) + '-浮水印.pdf';
+  $('#wm-name').value = tx('{name}-浮水印.pdf', { name: baseName(o.f.name) });
   await renderWmPage();
 }
 const wmFontAsked = new Set();
@@ -77,7 +77,7 @@ async function renderWmPage() {
   $('#wm-prev').disabled = wm.cur === 0; $('#wm-next').disabled = wm.cur >= wm.n - 1;
   if (!pg) { // a broken page: nothing to show, the other pages still can be
     for (const cv of [$('#wm-canvas'), $('#wm-over')]) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
-    toast(`第 ${wm.cur + 1} 頁無法顯示，檔案可能已損壞`, 'err'); return;
+    toast(tx('第 {i} 頁無法顯示，檔案可能已損壞', { i: wm.cur + 1 }), 'err'); return;
   }
   const vp1 = pg.getViewport({ scale: 1 });
   wm.disp = [vp1.width, vp1.height];
@@ -102,7 +102,7 @@ function wmTargets() {
   if (!txt) return { set: null };
   const r = parseRanges(txt, wm.n);
   if (r.error) return { error: r.error };
-  if (!r.ranges.length) return { error: '請輸入要套用的頁碼，或留空套用到全部頁面' };
+  if (!r.ranges.length) return { error: tx('請輸入要套用的頁碼，或留空套用到全部頁面') };
   const set = new Set(); r.ranges.forEach(([a, b]) => { for (let i = a; i <= b; i++) set.add(i - 1); });
   return { set };
 }
@@ -113,7 +113,7 @@ function drawWmOverlay() {
   const tg = wmTargets();
   $('#wm-err').hidden = !tg.error; $('#wm-err').textContent = tg.error || '';
   const count = tg.error ? 0 : tg.set ? tg.set.size : wm.n;
-  $('#wm-summary').textContent = tg.error ? '' : `會套用到 ${count} 頁` + (tg.set && !tg.set.has(wm.cur) ? '（目前預覽的這頁不套用）' : '');
+  $('#wm-summary').textContent = tg.error ? '' : tx('會套用到 {n} 頁', { n: count }) + (tg.set && !tg.set.has(wm.cur) ? tx('（目前預覽的這頁不套用）') : '');
   setJobButton($('#wm-go'), { disabled: !!tg.error || (wm.type === 'img' && !wm.img) });
   if (tg.error || (tg.set && !tg.set.has(wm.cur))) return;
   const s = wmSettings(), [dw, dh] = wm.disp, mark = wmMark(dw, s); if (!mark) return;
@@ -142,7 +142,7 @@ $('#wm-prev').addEventListener('click', () => { if (wm.cur > 0) { wm.cur--; rend
 $('#wm-next').addEventListener('click', () => { if (wm.cur < wm.n - 1) { wm.cur++; renderWmPage(); } });
 bindInput($('#wm-img-input'), async files => {
   const f = files[0];
-  if (!isImage(f)) { toast(`「${f.name}」不是支援的圖片格式`, 'err'); return; }
+  if (!isImage(f)) { toast(tx('「{name}」不是支援的圖片格式', { name: f.name }), 'err'); return; }
   try {
     const bmp = await createImageBitmap(f);
     const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -151,9 +151,9 @@ bindInput($('#wm-img-input'), async files => {
     wm.img = { canvas: cv, w: cv.width, h: cv.height };
     $('#wm-img-name').textContent = f.name;
     drawWmOverlay();
-  } catch (e) { toast('這張圖片無法讀取', 'err'); }
+  } catch (e) { toast(tx('這張圖片無法讀取'), 'err'); }
 });
-$('#wm-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…', async check => {
+$('#wm-go').addEventListener('click', e => runJob(e.currentTarget, tx('處理中…'), async check => {
   const tg = wmTargets(); if (tg.error) { toast(tg.error, 'err'); return; }
   // Changing a setting while this runs must not reach only some of the pages.
   const s = wmSettings(), { deg, opacity, pos } = s;
@@ -189,7 +189,7 @@ $('#wm-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…
   await deliver(pdfFile(bytes, name), 'pdf', 'watermark');
 }).catch(failToast('加浮水印失敗')));
 bindInput($('#wm-input'), loadWm);
-registerTarget('pdf', 'watermark', '加浮水印', loadWm);
+registerTarget('pdf', 'watermark', tx('加浮水印'), loadWm);
 acceptFiles($('#panel-watermark'), $('#wm-drop'), loadWm);
 $('#wm-change').addEventListener('click', () => $('#wm-input').click());
 onSample($('#wm-sample'), async () => loadWm([await quarterlySample(3)]));

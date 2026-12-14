@@ -39,21 +39,21 @@ async function setIdSide(i, f) {
   try {
     const it = await loadIdImage(f);
     dropIdSide(i); idc.sides[i] = it;
-    if (!it.scan) toast(`${ID_SIDE_NAMES[i]}找不到證件邊緣，請按「校正」手動對準四個角`);
-  } catch (e) { toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err'); }
+    if (!it.scan) toast(tx('{side}找不到證件邊緣，請按「校正」手動對準四個角', { side: tx(ID_SIDE_NAMES[i]) }));
+  } catch (e) { toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err'); }
 }
 /* Dropped or pasted on the panel: fill the empty sides in order (front first). */
 async function addIdFiles(files) {
   files = (await prepImages(files)).filter(f => {
     if (isImage(f)) return true;
-    toast(`「${f.name}」不是支援的圖片格式`, 'err'); return false;
+    toast(tx('「{name}」不是支援的圖片格式', { name: f.name }), 'err'); return false;
   });
   if (!files.length) return;
   let free = [0, 1].filter(i => !idc.sides[i]);
   if (files.length >= 2) free = [0, 1]; // two new pictures replace both sides
-  if (!free.length) { toast('正反面都已有圖片；要換掉哪一面，請拖到那一面上'); return; }
+  if (!free.length) { toast(tx('正反面都已有圖片；要換掉哪一面，請拖到那一面上')); return; }
   for (let k = 0; k < Math.min(files.length, free.length); k++) await setIdSide(free[k], files[k]);
-  if (files.length > 2) toast('只用了前兩張圖片（正面、反面）');
+  if (files.length > 2) toast(tx('只用了前兩張圖片（正面、反面）'));
   renderIdSides();
 }
 function renderIdSides() {
@@ -65,8 +65,8 @@ function renderIdSides() {
   });
   const n = idc.sides.filter(Boolean).length;
   setJobButton($('#id-go'), { disabled: !n });
-  $('#id-summary').textContent = !n ? '放入證件的正面與反面照片'
-    : n === 2 ? '正面 + 反面 → 1 頁 A4' : (idc.sides[0] ? '只有正面' : '只有反面') + ' → 1 頁 A4';
+  $('#id-summary').textContent = !n ? tx('放入證件的正面與反面照片')
+    : n === 2 ? tx('正面 + 反面 → 1 頁 A4') : idc.sides[0] ? tx('只有正面 → 1 頁 A4') : tx('只有反面 → 1 頁 A4');
   drawIdPreview();
 }
 
@@ -194,12 +194,12 @@ async function drawIdPreview() {
     }
   }
   cards.forEach((c, i) => { ctx.drawImage(parts[i], c.x * k, c.y * k); parts[i].width = parts[i].height = 0; });
-  $('#id-prev-hint').textContent = shrunk ? `放大後超出 A4，已縮小到 ${shrunk}%`
-    : sideFallback ? '放大後左右放不下，改成上下排列' : 'A4 預覽';
+  $('#id-prev-hint').textContent = shrunk ? tx('放大後超出 A4，已縮小到 {n}%', { n: shrunk })
+    : sideFallback ? tx('放大後左右放不下，改成上下排列') : tx('A4 預覽');
 }
 
 /* ---------- making the PDF ---------- */
-$('#id-go').addEventListener('click', e => runJob(e.currentTarget, '產生中…', async check => {
+$('#id-go').addEventListener('click', e => runJob(e.currentTarget, tx('產生中…'), async check => {
   const o = idOpts(), { cards } = idLayout(o), name = ensurePdf($('#id-name').value);
   if (!cards.length) return;
   const out = await PDFDocument.create();
@@ -223,7 +223,7 @@ document.querySelectorAll('#panel-idcard .id-slot').forEach(slot => {
   const i = +slot.dataset.side;
   const one = async files => {
     files = (await prepImages(files)).filter(isImage);
-    if (!files.length) { toast('請放入圖片（JPG、PNG、HEIC）', 'err'); return; }
+    if (!files.length) { toast(tx('請放入圖片（JPG、PNG、HEIC）'), 'err'); return; }
     await setIdSide(i, files[0]); renderIdSides();
   };
   acceptFiles(slot, slot.querySelector('.id-drop'), one);
@@ -248,7 +248,7 @@ $('#id-note-date').addEventListener('click', () => {
   if (!el.value.includes(d)) el.value = (el.value.trim() ? el.value.trim() + ' ' : '') + d;
   el.dispatchEvent(new Event('input'));
 });
-registerTarget('image', 'idcard', '證件影印', addIdFiles);
+registerTarget('image', 'idcard', tx('證件影印'), addIdFiles);
 window.addEventListener('resize', () => { if (!$('#panel-idcard').hidden) drawIdPreview(); });
 
 /* sample: two phone-style photos of a made-up card lying slightly askew on a dark desk */

@@ -35,7 +35,7 @@ function splitGroups() {
   }
   const r = parseRanges($('#split-ranges').value, n);
   if (r.error) return { error: r.error, groups: [] };
-  if (!r.ranges.length) return { error: '請輸入要拆出的頁碼範圍', groups: [] };
+  if (!r.ranges.length) return { error: tx('請輸入要拆出的頁碼範圍'), groups: [] };
   return { groups: r.ranges.map(([a, b]) => Array.from({ length: b - a + 1 }, (_, j) => a - 1 + j)) };
 }
 const groupLabel = g => g.length === 1 ? `${g[0] + 1}` : `${g[0] + 1}–${g[g.length - 1] + 1}`;
@@ -52,22 +52,22 @@ function renderSplit() {
     if (gi !== undefined) card.style.setProperty('--g', GROUP_COLORS[gi % GROUP_COLORS.length]);
     card.innerHTML = `<div class="thumb">${p.thumb ? '<img alt="" draggable="false">' : '<span class="thumb-loading"></span>'}</div>
       <div class="meta"><span class="mid"><span class="pno">${p.index + 1}</span><span class="psize">${p.w ? paperName(p.w, p.h) : ''}</span></span>
-      ${gi !== undefined ? `<span class="gchip">第 ${gi + 1} 份</span>` : '<span class="psize">不輸出</span>'}</div>`;
+      ${gi !== undefined ? `<span class="gchip">${tx('第 {n} 份', { n: gi + 1 })}</span>` : `<span class="psize">${tx('不輸出')}</span>`}</div>`;
     fillPageThumb(card, p, split, '#split-grid');
     grid.append(card);
   }
-  const shown = groups.slice(0, 8).map(groupLabel).join('、') + (groups.length > 8 ? '…' : '');
-  $('#split-summary').textContent = groups.length ? `會產生 ${groups.length} 份 PDF：第 ${shown} 頁` : '';
-  setJobButton($('#split-go'), { disabled: !groups.length, text: groups.length > 1 ? `拆成 ${groups.length} 份` : '拆分' });
+  const shown = groups.slice(0, 8).map(groupLabel).join(tx('、')) + (groups.length > 8 ? '…' : '');
+  $('#split-summary').textContent = groups.length ? tx('會產生 {n} 份 PDF：第 {pages} 頁', { n: groups.length, pages: shown }) : '';
+  setJobButton($('#split-go'), { disabled: !groups.length, text: groups.length > 1 ? tx('拆成 {n} 份', { n: groups.length }) : tx('拆分') });
 }
 document.querySelectorAll('input[name="split-mode"]').forEach(r => r.addEventListener('change', renderSplit));
 $('#split-ranges').addEventListener('input', renderSplit);
 $('#split-every').addEventListener('input', renderSplit);
 $('#split-ranges').addEventListener('focus', () => { document.querySelector('input[name="split-mode"][value="range"]').checked = true; renderSplit(); });
 $('#split-every').addEventListener('focus', () => { document.querySelector('input[name="split-mode"][value="every"]').checked = true; renderSplit(); });
-$('#split-go').addEventListener('click', e => runJob(e.currentTarget, '拆分中…', async check => {
+$('#split-go').addEventListener('click', e => runJob(e.currentTarget, tx('拆分中…'), async check => {
   const { groups, error } = splitGroups();
-  if (error || !groups.length) { toast(error || '沒有要輸出的頁面'); return; }
+  if (error || !groups.length) { toast(error || tx('沒有要輸出的頁面')); return; }
   const base = baseName(split.name);
   const lib = await PDFDocument.load(await split.pj.getData()); // parsed only for the export, then dropped
   // Several files go into the zip as each is made, so their bytes are not all held at once.
@@ -78,11 +78,11 @@ $('#split-go').addEventListener('click', e => runJob(e.currentTarget, '拆分中
     const copier = pageCopier(out); // see pageCopier() in core.js
     (await copier.add('s', lib, g)).forEach(pg => out.addPage(pg));
     copier.finish(); // internal links, form fields, layers
-    const name = `${base}-第${groupLabel(g).replace('–', '-')}頁.pdf`, bytes = await out.save({ useObjectStreams: true });
+    const name = tx('{base}-第{pages}頁.pdf', { base, pages: groupLabel(g).replace('–', '-') }), bytes = await out.save({ useObjectStreams: true });
     if (!zip) { await deliver(pdfFile(bytes, name), 'pdf', 'split'); return; }
     await zip.add(name, bytes);
   }
-  await deliver(new File([zip.blob()], `${base}-拆分.zip`, { type: 'application/zip' }), 'zip', 'split');
+  await deliver(new File([zip.blob()], tx('{base}-拆分.zip', { base }), { type: 'application/zip' }), 'zip', 'split');
 }).catch(failToast('拆分失敗')));
 $('#split-grid').addEventListener('click', e => {
   if (!isThumbClick(e)) return;
@@ -92,5 +92,5 @@ $('#split-grid').addEventListener('click', e => {
 bindInput($('#split-input'), loadSplit);
 acceptFiles($('#panel-split'), $('#split-drop'), loadSplit);
 $('#split-change').addEventListener('click', () => $('#split-input').click());
-registerTarget('pdf', 'split', '拆分', loadSplit);
+registerTarget('pdf', 'split', tx('拆分'), loadSplit);
 onSample($('#split-sample'), async () => loadSplit([await quarterlySample(6)]));

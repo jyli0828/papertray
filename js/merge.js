@@ -9,7 +9,7 @@ async function addMergeFiles(files, isSample) {
       // A picture (an ID card photo next to a form, say) becomes a one-page A4 PDF in the list.
       f = await pictureAsPdf(f); if (!f) continue; fromImage = true;
     }
-    if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 或圖片`, 'err'); continue; }
+    if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 或圖片', { name: f.name }), 'err'); continue; }
     const got = await readPdf(f); if (!got) continue; // a password-protected file is unlocked here first
     // The list keeps the file itself (on disk for a picked file), not its bytes; they are read again when merging.
     const size = got.bytes.length, src = keepFile(f, got);
@@ -44,13 +44,13 @@ function renderMerge() {
     li.className = 'file-row'; li.draggable = true; li.dataset.id = it.id;
     li.innerHTML = `<span class="grip" aria-hidden="true">${ICON.grip}</span><span class="idx">${i + 1}</span>
       <div class="file-main"><div class="file-name"></div>
-        <div class="file-meta">${it.pages} 頁 · ${fmtSize(it.size)}${it.marks ? ` · ${it.marks} 個書籤` : ''}${it.sample ? ' <span class="chip">範例</span>' : ''}${it.fromImage ? ' <span class="chip soft">圖片轉成 A4</span>' : ''}
-          <label class="row-range">取頁 <input type="text" data-range spellcheck="false" placeholder="全部" aria-label="要合併的頁碼"></label></div>
+        <div class="file-meta">${tx('{n} 頁 · {size}', { n: it.pages, size: fmtSize(it.size) })}${it.marks ? ' · ' + tx('{n} 個書籤', { n: it.marks }) : ''}${it.sample ? ` <span class="chip">${tx('範例')}</span>` : ''}${it.fromImage ? ` <span class="chip soft">${tx('圖片轉成 A4')}</span>` : ''}
+          <label class="row-range">${tx('取頁')} <input type="text" data-range spellcheck="false" placeholder="${tx('全部')}" aria-label="${tx('要合併的頁碼')}"></label></div>
         <div class="row-err" hidden></div></div>
       <div class="row-btns">
-        <button class="icon-btn" data-act="up" aria-label="上移" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
-        <button class="icon-btn" data-act="down" aria-label="下移" ${i === n - 1 ? 'disabled' : ''}>${ICON.down}</button>
-        <button class="icon-btn danger" data-act="remove" aria-label="移除">${ICON.x}</button>
+        <button class="icon-btn" data-act="up" aria-label="${tx('上移')}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+        <button class="icon-btn" data-act="down" aria-label="${tx('下移')}" ${i === n - 1 ? 'disabled' : ''}>${ICON.down}</button>
+        <button class="icon-btn danger" data-act="remove" aria-label="${tx('移除')}">${ICON.x}</button>
       </div>`;
     li.querySelector('.file-name').textContent = it.name;
     li.querySelector('[data-range]').value = it.range;
@@ -71,16 +71,16 @@ function updateMergeSummary() {
   $('#merge-rev-wrap').hidden = !zip;
   const hint = $('#merge-how-hint'); hint.hidden = !zip; hint.classList.toggle('warn', zip && n !== 2);
   if (zip) {
-    if (n !== 2) hint.textContent = `交錯合併要剛好兩份檔案：先放正面，再放反面（目前 ${n} 份）。`;
-    else if (bad) { hint.textContent = '取頁的頁碼有誤，修正後會顯示交錯的順序。'; hint.classList.add('warn'); }
+    if (n !== 2) hint.textContent = tx('交錯合併要剛好兩份檔案：先放正面，再放反面（目前 {n} 份）。', { n });
+    else if (bad) { hint.textContent = tx('取頁的頁碼有誤，修正後會顯示交錯的順序。'); hint.classList.add('warn'); }
     else {
       const [a, b] = merge.items.map(it => mergePicks(it).idx.length);
-      const show = mergeZipOrder().slice(0, 6).map(([k, i]) => (k ? '反' : '正') + (i + 1)).join('、');
-      hint.textContent = `順序：${show}${a + b > 6 ? '…' : ''}（數字是各檔案裡的頁碼）` + (a !== b ? `。正面 ${a} 頁、反面 ${b} 頁，數量不同，多出來的頁面接在最後；請確認沒有漏掃。` : '');
+      const show = mergeZipOrder().slice(0, 6).map(([k, i]) => tx(k ? '反@反面的頁' : '正@正面的頁') + (i + 1)).join(tx('、'));
+      hint.textContent = tx('順序：{show}（數字是各檔案裡的頁碼）', { show: show + (a + b > 6 ? '…' : '') }) + (a !== b ? tx('。正面 {a} 頁、反面 {b} 頁，數量不同，多出來的頁面接在最後；請確認沒有漏掃。', { a, b }) : '');
     }
   }
   setJobButton($('#merge-go'), { disabled: n < 2 || bad || (zip && n !== 2) });
-  $('#merge-summary').textContent = n ? `${n} 個檔案 · 合併後 ${pages} 頁 · 原始共 ${fmtSize(size)}` : '';
+  $('#merge-summary').textContent = n ? tx('{n} 個檔案 · 合併後 {pages} 頁 · 原始共 {size}', { n, pages, size: fmtSize(size) }) : '';
 }
 /* Two-sided scanning on a one-sided feeder: the fronts as one file, then the stack turned over for the backs, which
    come out last page first. The result takes front 1, back 1, front 2, back 2 …; [file, page] pairs, 0-based. */
@@ -165,7 +165,7 @@ function writeOutline(out, nodes) {
   const put = (list, parent) => {
     const refs = list.map(() => ctx.nextRef());
     list.forEach((n, i) => {
-      const d = { Title: L.PDFHexString.fromText(n.title || '（無標題）'), Parent: parent };
+      const d = { Title: L.PDFHexString.fromText(n.title || tx('（無標題）')), Parent: parent };
       if (i > 0) d.Prev = refs[i - 1];
       if (i < list.length - 1) d.Next = refs[i + 1];
       if (n.kids.length) { const kids = put(n.kids, refs[i]); d.First = kids[0]; d.Last = kids[kids.length - 1]; d.Count = n.open ? below(n) : -below(n); }
@@ -191,13 +191,13 @@ function placeOutline(items, pageFor) {
 }
 $('#merge-how').addEventListener('change', () => { $('#merge-bm-wrap').hidden = $('#merge-how').value === 'zip'; });
 
-$('#merge-go').addEventListener('click', e => runJob(e.currentTarget, '合併中…', async check => {
+$('#merge-go').addEventListener('click', e => runJob(e.currentTarget, tx('合併中…'), async check => {
   // The list as it is now: moving or removing a file while this runs must not change which pages go in, or which
   // file each bookmark is named after.
   const items = merge.items.slice(), how = $('#merge-how').value, perFile = $('#merge-bm').checked && how !== 'zip';
   const name = ensurePdf($('#merge-name').value);
   const picks = items.map(it => mergePicks(it)), bad = picks.findIndex(r => r.error);
-  if (bad >= 0) throw new Error(`「${items[bad].name}」${picks[bad].error}`);
+  if (bad >= 0) throw new Error(tx('「{name}」{error}', { name: items[bad].name, error: picks[bad].error }));
   const order = how === 'zip' && items.length === 2 ? mergeZipOrder() : null;
   const out = await PDFDocument.create();
   // A parsed file takes several times its size, so each one is let go as soon as its pages are in: what the steps at
@@ -232,6 +232,6 @@ $('#merge-go').addEventListener('click', e => runJob(e.currentTarget, '合併中
   const bytes = await out.save({ useObjectStreams: true });
   await deliver(pdfFile(bytes, name), 'pdf', 'merge');
 }).catch(failToast('合併失敗')));
-registerTarget('pdf', 'merge', '合併', f => addMergeFiles(f));
+registerTarget('pdf', 'merge', tx('合併'), f => addMergeFiles(f));
 registerHolder('merge', () => merge.items.reduce((n, it) => n + (it.sample ? 0 : heldBytes(it.src)), 0),
   () => { merge.items = []; renderMerge(); });

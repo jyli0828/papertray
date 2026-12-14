@@ -40,23 +40,23 @@ const pw = { name: '', src: null, state: '', pages: 0 };
 const pwBytes = async () => (await fileBytes(pw.src)).bytes;
 async function loadPw(files) {
   const f = files[0]; if (!f) return;
-  if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 檔`, 'err'); return; }
+  if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 檔', { name: f.name }), 'err'); return; }
   const { bytes } = await fileBytes(f);
   const r = await pdfjsTry(bytes);
   if (!r.ok && !r.need) { toast(loadErr(f.name, {}), 'err'); return; }
   Object.assign(pw, { name: f.name, src: f, pages: r.pages || 0, state: !r.ok ? 'locked' : hasEncrypt(bytes) ? 'restricted' : 'open' });
   $('#pw-fname').textContent = f.name;
-  $('#pw-fmeta').textContent = (pw.pages ? `${pw.pages} 頁 · ` : '') + fmtSize(bytes.length) + ' · ' +
-    { locked: '有開啟密碼', restricted: '沒有開啟密碼，但限制了列印、複製或修改', open: '沒有密碼' }[pw.state];
+  $('#pw-fmeta').textContent = (pw.pages ? tx('{n} 頁 · {size}', { n: pw.pages, size: fmtSize(bytes.length) }) : fmtSize(bytes.length)) + ' · ' +
+    tx({ locked: '有開啟密碼', restricted: '沒有開啟密碼，但限制了列印、複製或修改', open: '沒有密碼' }[pw.state]);
   $('#pw-empty').hidden = true; $('#pw-work').hidden = false;
   $('#pw-unlock').hidden = pw.state === 'open'; $('#pw-lock').hidden = pw.state !== 'open';
   $('#pw-old-row').hidden = pw.state !== 'locked';
-  $('#pw-unlock-go').textContent = pw.state === 'locked' ? '解除密碼' : '解除限制';
-  $('#pw-unlock-note').textContent = pw.state === 'locked'
+  $('#pw-unlock-go').textContent = tx(pw.state === 'locked' ? '解除密碼' : '解除限制');
+  $('#pw-unlock-note').textContent = tx(pw.state === 'locked'
     ? '輸入開啟這份檔案用的密碼。解除後的檔案不需要密碼就能開啟，內容完全不變。'
-    : '這份檔案不用密碼就能開啟，只是限制了列印、複製文字或修改。可以直接解除，內容完全不變。';
+    : '這份檔案不用密碼就能開啟，只是限制了列印、複製文字或修改。可以直接解除，內容完全不變。');
   $('#pw-err').hidden = true; $('#pw-old').value = '';
-  $('#pw-name').value = baseName(f.name) + '-已解除密碼.pdf'; $('#pw-lname').value = baseName(f.name) + '-加密.pdf';
+  $('#pw-name').value = tx('{name}-已解除密碼.pdf', { name: baseName(f.name) }); $('#pw-lname').value = tx('{name}-加密.pdf', { name: baseName(f.name) });
   ['#pw-new', '#pw-new2', '#pw-owner'].forEach(s => { $(s).value = ''; });
   document.querySelectorAll('[data-pw-deny]').forEach(c => { c.checked = false; }); updatePwLock();
   if (pw.state === 'locked') setTimeout(() => $('#pw-old').focus(), 50);
@@ -64,24 +64,24 @@ async function loadPw(files) {
 function pwError(msg) { const el = $('#pw-err'); el.textContent = msg; el.hidden = !msg; }
 $('#pw-unlock-go').addEventListener('click', e => {
   const pass = $('#pw-old').value, name = $('#pw-name').value;
-  if (pw.state === 'locked' && !pass) { pwError('請輸入密碼'); $('#pw-old').focus(); return; }
-  runJob(e.currentTarget, '解除中…', async () => {
+  if (pw.state === 'locked' && !pass) { pwError(tx('請輸入密碼')); $('#pw-old').focus(); return; }
+  runJob(e.currentTarget, tx('解除中…'), async () => {
     pwError('');
     const bytes = await pwBytes();
     if (pw.state === 'locked') {
       const r = await pdfjsTry(bytes, pass);
       if (!r.ok) {
         // Many bills use the ID number; a lower-case first letter is the usual slip.
-        const hint = /^[a-z]\d{9}$/.test(pass) ? '身分證字號的英文字母通常要大寫。' : '';
-        pwError((r.wrong ? '密碼不對，請再試一次。' : '無法開啟這份檔案。') + hint); $('#pw-old').select(); return;
+        const hint = /^[a-z]\d{9}$/.test(pass) ? tx('身分證字號的英文字母通常要大寫。') : '';
+        pwError(tx(r.wrong ? '密碼不對，請再試一次。' : '無法開啟這份檔案。') + hint); $('#pw-old').select(); return;
       }
     }
     const args = pw.state === 'locked' ? [`--password=${pass}`, '--decrypt', '/in.pdf', '/out.pdf'] : ['--decrypt', '/in.pdf', '/out.pdf'];
     const { out } = await runQpdf(args, bytes);
-    if (!out || !(await pdfjsTry(out)).ok) { pwError('解除失敗：這份檔案的加密方式無法處理。'); return; }
+    if (!out || !(await pdfjsTry(out)).ok) { pwError(tx('解除失敗：這份檔案的加密方式無法處理。')); return; }
     await deliver(pdfFile(out, name), 'pdf', 'password');
-    toast(pw.state === 'locked' ? '已解除密碼' : '已解除限制');
-  }).catch(err => pwError('解除失敗：' + err.message));
+    toast(tx(pw.state === 'locked' ? '已解除密碼' : '已解除限制'));
+  }).catch(err => pwError(tx('解除失敗：{msg}', { msg: err.message })));
 });
 $('#pw-old').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pw-unlock-go').click(); });
 document.querySelectorAll('.pw-show').forEach(c => c.addEventListener('change', e => {
@@ -91,10 +91,12 @@ document.querySelectorAll('.pw-show').forEach(c => c.addEventListener('change', 
 function updatePwLock() {
   const a = $('#pw-new').value, b = $('#pw-new2').value, restrict = document.querySelectorAll('[data-pw-deny]:checked').length;
   let msg = '';
-  if (!a && !restrict) msg = '輸入開啟密碼，或勾選要限制的項目';
-  else if (a && b && a !== b) msg = '兩次輸入的密碼不一樣';
-  else if (a && !b) msg = '請再輸入一次密碼';
-  $('#pw-lock-msg').textContent = msg || (a ? '開啟檔案時要輸入密碼' : '不用密碼就能開啟，但' + [...document.querySelectorAll('[data-pw-deny]:checked')].map(c => c.dataset.label).join('、'));
+  if (!a && !restrict) msg = tx('輸入開啟密碼，或勾選要限制的項目');
+  else if (a && b && a !== b) msg = tx('兩次輸入的密碼不一樣');
+  else if (a && !b) msg = tx('請再輸入一次密碼');
+  // data-label is translated with the page (js/i18n.js)
+  $('#pw-lock-msg').textContent = msg || (a ? tx('開啟檔案時要輸入密碼')
+    : tx('不用密碼就能開啟，但{list}', { list: [...document.querySelectorAll('[data-pw-deny]:checked')].map(c => LANG === 'en' ? c.dataset.label.toLowerCase() : c.dataset.label).join(tx('、')) }));
   $('#pw-lock-msg').classList.toggle('bad', !!msg && !!(a && b && a !== b));
   setJobButton($('#pw-lock-go'), { disabled: !!msg });
 }
@@ -106,7 +108,7 @@ $('#pw-lock-go').addEventListener('click', e => {
   // (they then stay); with no restrictions it is simply the same as the opening password.
   let owner = $('#pw-owner').value;
   if (!owner) owner = deny.length ? Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('') : user;
-  runJob(e.currentTarget, '加密中…', async () => {
+  runJob(e.currentTarget, tx('加密中…'), async () => {
     const args = ['--encrypt', `--user-password=${user}`, `--owner-password=${owner}`, '--bits=256'];
     if (deny.includes('print')) args.push('--print=none');
     if (deny.includes('copy')) args.push('--extract=n');
@@ -114,26 +116,26 @@ $('#pw-lock-go').addEventListener('click', e => {
     args.push('--', '/in.pdf', '/out.pdf');
     const { out } = await runQpdf(args, await pwBytes());
     // Check the result before handing it over: it must open with the password, and only with it.
-    if (!out || !(await pdfjsTry(out, user)).ok || (user && (await pdfjsTry(out)).ok)) throw new Error('產生的檔案驗證不通過');
+    if (!out || !(await pdfjsTry(out, user)).ok || (user && (await pdfjsTry(out)).ok)) throw new Error(tx('產生的檔案驗證不通過'));
     await deliver(pdfFile(out, name), 'locked', 'password');
-    toast(user ? '已加上密碼。請記好密碼，忘記了就打不開。' : '已加上限制');
+    toast(tx(user ? '已加上密碼。請記好密碼，忘記了就打不開。' : '已加上限制'));
   }).catch(failToast('加密失敗'));
 });
 bindInput($('#pw-input'), loadPw);
 acceptFiles($('#panel-password'), $('#pw-drop'), loadPw);
 $('#pw-change').addEventListener('click', () => $('#pw-input').click());
-registerTarget('pdf', 'password', '加密碼', loadPw);
+registerTarget('pdf', 'password', tx('加密碼'), loadPw);
 registerHolder('password', () => heldBytes(pw.src), () => {
   Object.assign(pw, { name: '', src: null, state: '', pages: 0 });
   $('#pw-empty').hidden = false; $('#pw-work').hidden = true;
 });
 /* sample: a statement locked with a made-up ID number, as banks do */
 $('#pw-sample').addEventListener('click', async e => {
-  await busy(e.currentTarget, '產生中…', async () => {
+  await busy(e.currentTarget, tx('產生中…'), async () => {
     const src = await makeSample('Monthly Statement', 2, [.11, .3, .55]);
     const { out } = await runQpdf(['--encrypt', '--user-password=A123456789', '--owner-password=sample-owner', '--bits=256', '--', '/in.pdf', '/out.pdf'], src);
     await loadPw([pdfFile(out, 'statement-locked.pdf')]);
-    toast('範例檔的密碼是 A123456789');
+    toast(tx('範例檔的密碼是 {pass}', { pass: 'A123456789' }));
   });
 });
 updatePwLock();
@@ -143,9 +145,9 @@ updatePwLock();
    alone are lifted without asking; an opening password is asked for until it is right or the user gives up. */
 function askPdfPassword(name, wrong) {
   const d = $('#pwask'), inp = $('#pwask-pass');
-  $('#pwask-file').textContent = `「${name}」要輸入密碼才能開啟。解除後就能繼續處理，原本的檔案不會改變。`;
+  $('#pwask-file').textContent = tx('「{name}」要輸入密碼才能開啟。解除後就能繼續處理，原本的檔案不會改變。', { name });
   $('#pwask-err').hidden = !wrong;
-  $('#pwask-err').textContent = !wrong ? '' : '密碼不對，請再試一次。' + (/^[a-z]\d{9}$/.test(inp.value) ? '身分證字號的英文字母通常要大寫。' : '');
+  $('#pwask-err').textContent = !wrong ? '' : tx('密碼不對，請再試一次。') + (/^[a-z]\d{9}$/.test(inp.value) ? tx('身分證字號的英文字母通常要大寫。') : '');
   if (!wrong) inp.value = '';
   // Settled by the user's action itself (submit, 取消, Esc), all of which happen at once; the dialog's 'close' event
   // is queued and can arrive late, after the next prompt has already opened.
@@ -167,18 +169,18 @@ async function unlockPdf(name, bytes) {
     const open = await pdfjsTry(bytes);
     if (open.ok) { // no opening password, only print / copy / edit restrictions
       const { out } = await runQpdf(['--decrypt', '/in.pdf', '/out.pdf'], bytes);
-      if (out) { toast(`已解除「${name}」的列印、複製限制`); return out; }
+      if (out) { toast(tx('已解除「{name}」的列印、複製限制', { name })); return out; }
     } else if (open.need) {
       for (let wrong = false; ;) {
         const pass = await askPdfPassword(name, wrong);
-        if (pass == null) { toast(`「${name}」沒有解除密碼，所以沒有開啟`); return null; }
+        if (pass == null) { toast(tx('「{name}」沒有解除密碼，所以沒有開啟', { name })); return null; }
         if (!(await pdfjsTry(bytes, pass)).ok) { wrong = true; continue; }
         const { out } = await runQpdf([`--password=${pass}`, '--decrypt', '/in.pdf', '/out.pdf'], bytes);
-        if (out) { toast(`已解除「${name}」的密碼`); return out; }
+        if (out) { toast(tx('已解除「{name}」的密碼', { name })); return out; }
         break;
       }
     }
   } catch (e) { /* fall through to the message below */ }
-  toast(`「${name}」有密碼保護，但這份檔案的加密方式無法解除。`, 'err');
+  toast(tx('「{name}」有密碼保護，但這份檔案的加密方式無法解除。', { name }), 'err');
   return null;
 }

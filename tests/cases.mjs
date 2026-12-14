@@ -1874,7 +1874,7 @@ export default [
       await navigator.serviceWorker.ready;
       const own = [...document.querySelectorAll('script[src], link[href]')].map(e => new URL(e.src || e.href, location.href))
         .filter(u => u.origin === location.origin).map(u => u.pathname);
-      const need = [...new Set([...own, '/', '/index.html', '/lib/pdf.min.mjs', '/lib/pdf-lib.min.js', '/lib/pdf.worker.min.mjs',
+      const need = [...new Set([...own, '/', '/index.html', '/js/i18n-en.js', '/lib/pdf.min.mjs', '/lib/pdf-lib.min.js', '/lib/pdf.worker.min.mjs',
         '/lib/wasm/jbig2.wasm', '/lib/wasm/openjpeg.wasm', '/lib/wasm/qcms_bg.wasm', '/lib/iccs/CGATS001Compat-v2-micro.icc'])];
       await T.until(async () => { const kept = await T.cachedPaths(); return need.every(p => kept.includes(p)); }, '快取完成', 20000);
       return `${need.length} 個檔案`;
@@ -2360,6 +2360,62 @@ export default [
       T.eq(merge.items.map(i => [i.pages, i.fromImage]), [[1, true], [1, false]], '合併清單');
       const res = await T.result(() => T.click('#merge-go'));
       T.eq((await T.pdfPages(res.file)).map(p => p.w + 'x' + p.h), ['842x595', '595x842'], '合併結果');
+    }
+  },
+  {
+    name: '介面語言：中文不載入英文字典，英文的網頁換成英文',
+    async run() {
+      T.eq([LANG, document.documentElement.lang, I18N], ['zh', 'zh-Hant', null], '中文');
+      T.ok(!performance.getEntriesByType('resource').some(e => e.name.includes('i18n-en')), '中文沒有下載英文字典');
+      T.eq($('#tab-merge span').textContent, '合併'); T.eq($('#lang-btn').textContent, 'English');
+      T.eq(tx('「{name}」不是 PDF 檔', { name: 'a.txt' }), '「a.txt」不是 PDF 檔', '中文填入變數');
+      T.eq(tx('簽名@名詞'), '簽名', '中文去掉 @ 註記');
+    }
+  },
+  {
+    name: '英文介面：工具名稱、訊息、複數',
+    lang: 'en',
+    async run() {
+      T.eq([LANG, document.documentElement.lang], ['en', 'en']);
+      T.eq($('#tab-merge span').textContent, 'Merge'); T.eq($('#lang-btn').textContent, '中文');
+      T.eq(document.title, 'Papertray');
+      T.eq(tx('「{name}」不是 PDF 檔', { name: 'a.txt' }), '"a.txt" is not a PDF');
+      T.eq([tx('{n} 頁 · {size}', { n: 1, size: '2 KB' }), tx('{n} 頁 · {size}', { n: 3, size: '2 KB' })], ['1 page · 2 KB', '3 pages · 2 KB']);
+      T.eq(parseRanges('9', 3).error, 'Page 9 is out of range (this file has only 3 pages)');
+    }
+  },
+  {
+    name: '英文介面：每個工具打開、用範例跑一次，都沒有漏翻的中文',
+    lang: 'en', slow: true, timeout: 180000,
+    async run() {
+      T.allowErrors = true; // a sample may say something went wrong on purpose (the locked PDF asks for its password)
+      for (const tab of TABS) {
+        showTab(tab); await T.sleep(50);
+        const btn = $(`#panel-${tab} [id$="-sample"]`);
+        if (btn && !btn.closest('[hidden]')) {
+          btn.click(); await T.sleep(100);
+          await T.until(() => !btn.disabled || $('#pwask').open, tab + ' 的範例', 60000);
+          await T.sleep(300);
+        }
+        if ($('#pwask').open) {
+          const left = i18nMissing(); T.eq(left, [], '問密碼時還是中文的文字');
+          $('#pwask-cancel').click(); await T.sleep(50);
+        }
+      }
+      const left = i18nMissing();
+      T.eq(left, [], '還是中文的文字');
+      return `${TABS.length} 個工具`;
+    }
+  },
+  {
+    name: '英文介面：沒有網路時重新開啟，仍然是英文',
+    http: true, offline: true, lang: 'en',
+    async run() {
+      await navigator.serviceWorker.ready;
+      await T.until(async () => (await T.cachedPaths()).includes('/js/i18n-en.js'), '英文字典已快取', 20000);
+    },
+    async after() {
+      T.eq([LANG, $('#tab-merge span').textContent], ['en', 'Merge'], '離線的英文介面');
     }
   }
 ];

@@ -14,11 +14,11 @@ const ffSlot = pdfSlot('form', 'ff', ff, { // see pdfSlot() in core.js
 async function loadForm(files) {
   const o = await ffSlot.open(files[0]); if (!o || !await ffSlot.take(o, null)) return;
   const { pj, f } = o, gone = () => !ffSlot.isCurrent(pj); // another file was opened, or the memory released
-  $('#ff-name').value = baseName(f.name) + '-已填.pdf';
+  $('#ff-name').value = tx('{name}-已填.pdf', { name: baseName(f.name) });
   const box = $('#ff-pages');
   if (pj.isPureXfa) {
-    $('#ff-fmeta').textContent = `${pj.numPages} 頁`;
-    $('#ff-none').hidden = false; $('#ff-none-text').textContent = '這是 XFA 動態表單，瀏覽器裡無法填寫，請改用 Adobe Acrobat Reader。';
+    $('#ff-fmeta').textContent = tx('{n} 頁', { n: pj.numPages });
+    $('#ff-none').hidden = false; $('#ff-none-text').textContent = tx('這是 XFA 動態表單，瀏覽器裡無法填寫，請改用 Adobe Acrobat Reader。');
     $('#ff-go').disabled = true; return;
   }
   const maxW = Math.min(900, box.clientWidth || 900), dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -59,11 +59,11 @@ async function loadForm(files) {
     });
   }
   const names = new Set(ff.fields.map(x => x.a.fieldName));
-  $('#ff-fmeta').textContent = `${pj.numPages} 頁 · ${names.size} 個欄位`;
+  $('#ff-fmeta').textContent = tx('{n} 頁 · {m} 個欄位', { n: pj.numPages, m: names.size });
   $('#ff-none').hidden = names.size > 0;
-  $('#ff-none-text').textContent = '這份 PDF 沒有可填寫的欄位。要在任何位置加上文字或打勾，請改用「編輯」分頁的文字工具。';
+  $('#ff-none-text').textContent = tx('這份 PDF 沒有可填寫的欄位。要在任何位置加上文字或打勾，請改用「編輯」分頁的文字工具。');
   $('#ff-go').disabled = !names.size;
-  if (unreadable) toast(`「${f.name}」有 ${unreadable} 頁無法讀取，檔案可能已損壞；其他頁面可以照常填寫。`, 'err');
+  if (unreadable) toast(tx('「{name}」有 {n} 頁無法讀取，檔案可能已損壞；其他頁面可以照常填寫。', { name: f.name, n: unreadable }), 'err');
   const first = box.querySelector('.ff-field'); if (first) first.focus({ preventScroll: true });
 }
 /* A check box's value is the name of its "on" state (null when off), not true / false: several boxes can share one
@@ -141,7 +141,7 @@ $('#ff-reset').addEventListener('click', () => {
     ff.vals.set(a.fieldName, a.checkBox || a.radioButton ? null : '');
   }
   document.querySelectorAll('#ff-pages .ff-field').forEach(o => { if (o.type === 'checkbox' || o.type === 'radio') o.checked = false; else o.value = ''; });
-  toast('已清除所有欄位');
+  toast(tx('已清除所有欄位'));
 });
 
 /* ---------- export ---------- */
@@ -220,7 +220,7 @@ function optionExportValue(field, text) {
   }
   return null;
 }
-$('#ff-go').addEventListener('click', e => runJob(e.currentTarget, '產生中…', async check => {
+$('#ff-go').addEventListener('click', e => runJob(e.currentTarget, tx('產生中…'), async check => {
   // The values as they are now (清除 or typing while this runs must not reach only some of the fields).
   const vals = new Map(ff.vals), flatten = $('#ff-flatten').checked, name = ensurePdf($('#ff-name').value);
   await needPdfLib();
@@ -267,16 +267,16 @@ $('#ff-go').addEventListener('click', e => runJob(e.currentTarget, '產生中…
   check();
   if (flatten) {
     try { form.flatten({ updateFieldAppearances: false }); }
-    catch (err) { throw new Error('這份表單無法壓平，可以取消「壓平」再試一次'); }
+    catch (err) { throw new Error(tx('這份表單無法壓平，可以取消「壓平」再試一次')); }
   }
   const bytes = await doc.save({ useObjectStreams: true, updateFieldAppearances: false });
-  if (problems.length) toast(`有 ${problems.length} 個欄位無法寫入：${problems.slice(0, 3).join('、')}${problems.length > 3 ? '…' : ''}`, 'err');
+  if (problems.length) toast(tx('有 {n} 個欄位無法寫入：{names}', { n: problems.length, names: problems.slice(0, 3).join(tx('、')) + (problems.length > 3 ? '…' : '') }), 'err');
   await deliver(pdfFile(bytes, name), 'pdf', 'form');
 }).catch(failToast('匯出失敗')));
 
 bindInput($('#ff-input'), loadForm);
 acceptFiles($('#panel-form'), $('#ff-drop'), loadForm);
-registerTarget('pdf', 'form', '填表單', loadForm);
+registerTarget('pdf', 'form', tx('填表單'), loadForm);
 bindInput($('#ff-input-2'), loadForm);
 $('#ff-to-edit').addEventListener('click', async () => {
   if (!ff.pj) return;

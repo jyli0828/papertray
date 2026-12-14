@@ -15,7 +15,8 @@ const CACHE = 'papertray-v2';
    after this worker is in charge, one at a time, pdf.js first (see cacheLibs()): fetched during installing, they
    competed with the page fetching the same files for the user's first PDF, and on a slow phone network that first
    PDF took 5–7 s to open instead of under 3. */
-const PAGE = ['./', 'index.html'];
+// js/i18n-en.js is not linked from index.html (js/i18n.js writes its tag in English only), so it is named here.
+const PAGE = ['./', 'index.html', 'js/i18n-en.js'];
 const LIBS = ['lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/pdf-lib.min.js',
   'lib/wasm/jbig2.wasm', 'lib/wasm/openjpeg.wasm', 'lib/wasm/qcms_bg.wasm', 'lib/iccs/CGATS001Compat-v2-micro.icc'];
 self.addEventListener('install', e => {

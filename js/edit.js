@@ -24,11 +24,11 @@ function pushUndo(snap) {
 }
 function undoEdit() {
   if (!editHist.undo.length) return;
-  editHist.redo.push(snapEdit()); restoreSnap(editHist.undo.pop()); renderEdit(); toast('已復原');
+  editHist.redo.push(snapEdit()); restoreSnap(editHist.undo.pop()); renderEdit(); toast(tx('已復原'));
 }
 function redoEdit() {
   if (!editHist.redo.length) return;
-  editHist.undo.push(snapEdit()); restoreSnap(editHist.redo.pop()); renderEdit(); toast('已重做');
+  editHist.undo.push(snapEdit()); restoreSnap(editHist.redo.pop()); renderEdit(); toast(tx('已重做'));
 }
 function updateUndoButtons() { $('#edit-undo').disabled = !editHist.undo.length; $('#edit-redo').disabled = !editHist.redo.length; }
 $('#edit-undo').addEventListener('click', undoEdit);
@@ -46,13 +46,13 @@ document.addEventListener('keydown', e => {
   else if (mod && k === 'a') act(() => a.forEach(p => { p.selected = true; }));
   else if (mod || e.altKey) return;
   else if (k === 'escape' && sel.length) act(() => a.forEach(p => { p.selected = false; }));
-  else if (!sel.length) { if (['delete', 'backspace', 'r', 'd', 'arrowleft', 'arrowright'].includes(k)) toast('先勾選要處理的頁面'); }
-  else if (k === 'delete' || k === 'backspace') act(() => { pushUndo(); edit.pages = a.filter(p => !p.selected); toast(`已刪除 ${sel.length} 頁，可按 Ctrl+Z 復原`); });
+  else if (!sel.length) { if (['delete', 'backspace', 'r', 'd', 'arrowleft', 'arrowright'].includes(k)) toast(tx('先勾選要處理的頁面')); }
+  else if (k === 'delete' || k === 'backspace') act(() => { pushUndo(); edit.pages = a.filter(p => !p.selected); toast(tx('已刪除 {n} 頁，可按 Ctrl+Z 復原', { n: sel.length })); });
   else if (k === 'r') act(() => { pushUndo(); sel.forEach(p => { p.rot = (p.rot + (e.shiftKey ? 270 : 90)) % 360; }); });
   else if (k === 'd') act(() => {
     pushUndo();
     for (let i = a.length - 1; i >= 0; i--) if (a[i].selected) a.splice(i + 1, 0, { ...a[i], id: uid(), selected: false, annots: a[i].annots.map(x => ({ ...x, id: uid() })) });
-    toast(`已複製 ${sel.length} 頁`);
+    toast(tx('已複製 {n} 頁', { n: sel.length }));
   });
   else if (k === 'arrowleft' || k === 'arrowright') {
     const left = k === 'arrowleft';
@@ -77,7 +77,7 @@ async function loadEditFiles(files, onFirst, insertAt, replace, undoable) {
     if (!isPdf(f) && isImage(f)) { // a picture is inserted as an A4 page
       f = await pictureAsPdf(f); if (!f) continue;
     }
-    if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 或圖片`, 'err'); continue; }
+    if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 或圖片', { name: f.name }), 'err'); continue; }
     const got = await readPdf(f); if (!got) continue; // a password-protected file is unlocked here first
     const { bytes, owned } = got, size = bytes.length; // read now: pdf.js may take the bytes over
     // pdf.js keeps the only copy of the file; export asks it for the bytes back (pj.getData()).
@@ -86,12 +86,12 @@ async function loadEditFiles(files, onFirst, insertAt, replace, undoable) {
     catch (e) { toast(loadErr(f.name, e), 'err'); continue; }
     if (replace) {
       replace = false;
-      if (edit.pages.length || editHist.undo.length) { clearEdit(); toast(`已關閉之前的檔案，改為處理「${f.name}」`); }
+      if (edit.pages.length || editHist.undo.length) { clearEdit(); toast(tx('已關閉之前的檔案，改為處理「{name}」', { name: f.name })); }
     }
     if (undoable) { pushUndo(); undoable = false; }
     const docId = uid();
     edit.docs[docId] = { name: f.name, pj, size };
-    if (!edit.pages.length) { $('#edit-name').value = baseName(f.name) + '-編輯.pdf'; fillDocInfo(pj); }
+    if (!edit.pages.length) { $('#edit-name').value = tx('{name}-編輯.pdf', { name: baseName(f.name) }); fillDocInfo(pj); }
     const fresh = [];
     for (let i = 0; i < pj.numPages; i++) fresh.push({ id: uid(), docId, index: i, baseRot: 0, rot: 0, annots: [], selected: false, view: null, thumb: null, tw: 1, th: 1 });
     if (at == null) edit.pages.push(...fresh); else { edit.pages.splice(at, 0, ...fresh); at += fresh.length; }
@@ -134,19 +134,19 @@ function newEditCard(p, size) {
   card.innerHTML = `
       <div class="thumb">${p.thumb ? '<img alt="" draggable="false">' : '<span class="thumb-loading"></span>'}
         <label class="sel"><input type="checkbox" data-act="sel"></label>
-        ${notes ? `<span class="badge" title="已加 ${notes} 個文字、簽名或標註">${ICON.text}${notes}</span>` : ''}
+        ${notes ? `<span class="badge" title="${tx('已加 {n} 個文字、簽名或標註', { n: notes })}">${ICON.text}${notes}</span>` : ''}
       </div>
       <div class="meta">
-        <button class="icon-btn mini" data-act="left" aria-label="往前移">${ICON.left}</button>
+        <button class="icon-btn mini" data-act="left" aria-label="${tx('往前移')}">${ICON.left}</button>
         <span class="mid"><span class="pno"></span><span class="psize">${size}</span></span>
-        <button class="icon-btn mini" data-act="right" aria-label="往後移">${ICON.right}</button>
+        <button class="icon-btn mini" data-act="right" aria-label="${tx('往後移')}">${ICON.right}</button>
       </div>
       <div class="actions">
-        <button class="icon-btn" data-act="rotl" title="向左轉" aria-label="向左轉">${ICON.rotl}</button>
-        <button class="icon-btn" data-act="rotr" title="向右轉" aria-label="向右轉">${ICON.rotr}</button>
-        <button class="icon-btn" data-act="text" title="加文字、簽名或標註" aria-label="加文字、簽名或標註">${ICON.pen}</button>
-        <button class="icon-btn" data-act="dup" title="複製這一頁" aria-label="複製這一頁">${ICON.copy}</button>
-        <button class="icon-btn danger" data-act="del" title="刪除此頁" aria-label="刪除此頁">${ICON.trash}</button>
+        <button class="icon-btn" data-act="rotl" title="${tx('向左轉')}" aria-label="${tx('向左轉')}">${ICON.rotl}</button>
+        <button class="icon-btn" data-act="rotr" title="${tx('向右轉')}" aria-label="${tx('向右轉')}">${ICON.rotr}</button>
+        <button class="icon-btn" data-act="text" title="${tx('加文字、簽名或標註')}" aria-label="${tx('加文字、簽名或標註')}">${ICON.pen}</button>
+        <button class="icon-btn" data-act="dup" title="${tx('複製這一頁')}" aria-label="${tx('複製這一頁')}">${ICON.copy}</button>
+        <button class="icon-btn danger" data-act="del" title="${tx('刪除此頁')}" aria-label="${tx('刪除此頁')}">${ICON.trash}</button>
       </div>`;
   if (p.thumb) {
     const img = card.querySelector('img'); img.src = p.thumb;
@@ -184,7 +184,7 @@ function renderEdit() {
     if (card._at !== at) { // its place in the list, and its tick
       card._at = at;
       card.classList.toggle('is-selected', p.selected);
-      card._sel.checked = p.selected; card._sel.setAttribute('aria-label', `選取第 ${i + 1} 頁`);
+      card._sel.checked = p.selected; card._sel.setAttribute('aria-label', tx('選取第 {n} 頁', { n: i + 1 }));
       card._pno.textContent = i + 1; card._left.disabled = i === 0; card._right.disabled = i === n - 1;
     }
     return card;
@@ -196,13 +196,13 @@ function renderEdit() {
     if (card === next) next = next.nextElementSibling;
     else grid.insertBefore(card, next);
   }
-  if (has && !n) grid.innerHTML = '<p class="hint grid-empty">所有頁面都刪掉了。按「復原」（Ctrl+Z）可以找回來，或用「插入 PDF」加入新的頁面。</p>';
+  if (has && !n) grid.innerHTML = `<p class="hint grid-empty">${tx('所有頁面都刪掉了。按「復原」（Ctrl+Z）可以找回來，或用「插入 PDF」加入新的頁面。')}</p>`;
   const s = selCount();
-  $('#edit-stat').textContent = `${n} 頁` + (s ? ` · 已選 ${s}` : '');
+  $('#edit-stat').textContent = tx('{n} 頁', { n }) + (s ? tx(' · 已選 {n}', { n: s }) : '');
   $('#edit-rot-sel').disabled = !s; $('#edit-del-sel').disabled = !s;
-  $('#edit-selall').textContent = s === n && n ? '取消全選' : '全選';
-  setJobButton($('#edit-export-sel'), { hidden: !s || s === n, text: `只匯出選取的 ${s} 頁` });
-  $('#edit-insert-hint').textContent = s ? '插入到選取頁之後' : '插入到最後';
+  $('#edit-selall').textContent = s === n && n ? tx('取消全選') : tx('全選');
+  setJobButton($('#edit-export-sel'), { hidden: !s || s === n, text: tx('只匯出選取的 {n} 頁', { n: s }) });
+  $('#edit-insert-hint').textContent = s ? tx('插入到選取頁之後') : tx('插入到最後');
   updateUndoButtons();
 }
 $('#edit-grid').addEventListener('click', e => {
@@ -226,15 +226,15 @@ $('#edit-grid').addEventListener('click', e => {
     else p.selected = t.checked;
     edit.anchor = p.id; renderEdit(); return;
   }
-  if (act === 'text') { if (!fillMeta(p)) { toast('這頁還在載入'); return; } openTextEditor(p); return; }
+  if (act === 'text') { if (!fillMeta(p)) { toast(tx('這頁還在載入')); return; } openTextEditor(p); return; }
   pushUndo();
   switch (act) {
     case 'left': if (i > 0) [a[i - 1], a[i]] = [a[i], a[i - 1]]; break;
     case 'right': if (i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; break;
     case 'rotl': p.rot = (p.rot + 270) % 360; break;
     case 'rotr': p.rot = (p.rot + 90) % 360; break;
-    case 'dup': a.splice(i + 1, 0, { ...p, id: uid(), selected: false, annots: p.annots.map(x => ({ ...x, id: uid() })) }); toast(`已複製第 ${i + 1} 頁`); break;
-    case 'del': a.splice(i, 1); toast(`已刪除第 ${i + 1} 頁，可按「復原」`); break;
+    case 'dup': a.splice(i + 1, 0, { ...p, id: uid(), selected: false, annots: p.annots.map(x => ({ ...x, id: uid() })) }); toast(tx('已複製第 {n} 頁', { n: i + 1 })); break;
+    case 'del': a.splice(i, 1); toast(tx('已刪除第 {n} 頁，可按「復原」', { n: i + 1 })); break;
   }
   renderEdit();
 });
@@ -247,8 +247,8 @@ $('#edit-blank').addEventListener('click', async () => {
   let size = [595.28, 841.89];
   if (ref && fillMeta(ref)) size = dispSize(ref.view, (ref.baseRot + ref.rot) % 360);
   const doc = await PDFDocument.create(); doc.addPage(size);
-  await loadEditFiles([pdfFile(await doc.save(), '空白頁.pdf')], null, pos, false, true);
-  toast('已插入空白頁');
+  await loadEditFiles([pdfFile(await doc.save(), tx('空白頁.pdf'))], null, pos, false, true);
+  toast(tx('已插入空白頁'));
 });
 onSample($('#edit-sample'), async () => {
   await loadEditFiles([await quarterlySample(4)]);
@@ -281,8 +281,8 @@ async function pageLooksBlank(pg) {
 }
 $('#edit-find-blank').addEventListener('click', e => {
   const btn = e.currentTarget;
-  if (!edit.pages.every(fillMeta)) { toast('頁面還在載入，請稍候'); return; }
-  runJob(btn, '檢查中…', async check => {
+  if (!edit.pages.every(fillMeta)) { toast(tx('頁面還在載入，請稍候')); return; }
+  runJob(btn, tx('檢查中…'), async check => {
     // The pages not checked before, per file; each file's pages are looked at several at a time (see pdfLanes() in
     // core.js: a scanned page waits for pdf.js to decode its picture).
     const keys = [...new Set(edit.pages.map(metaKey))].filter(k => edit.meta[k].blank === undefined), byDoc = new Map();
@@ -296,7 +296,7 @@ $('#edit-find-blank').addEventListener('click', e => {
         await Promise.all(lanes.docs.map(async pj => {
           for (let i; (i = next++) < list.length;) {
             check();
-            $('#edit-stat').textContent = `檢查第 ${++done} / ${keys.length} 頁`;
+            $('#edit-stat').textContent = tx('檢查第 {i} / {n} 頁', { i: ++done, n: keys.length });
             const m = edit.meta[list[i]], at = +list[i].slice(list[i].lastIndexOf(':') + 1);
             try { m.blank = await pageLooksBlank(await pj.getPage(at + 1)); } catch (err) { m.blank = false; }
           }
@@ -306,21 +306,21 @@ $('#edit-find-blank').addEventListener('click', e => {
     // Something added on the page (a signature, text, a box) makes it not blank any more.
     const blank = edit.pages.filter(p => edit.meta[metaKey(p)].blank && !p.annots.length);
     edit.pages.forEach(p => { p.selected = blank.includes(p); });
-    if (!blank.length) toast('沒有找到空白頁');
-    else toast(`找到 ${blank.length} 頁空白頁，已勾選。確認沒有選錯後，按「刪除選取」或 Delete。`);
+    if (!blank.length) toast(tx('沒有找到空白頁'));
+    else toast(tx('找到 {n} 頁空白頁，已勾選。確認沒有選錯後，按「刪除選取」或 Delete。', { n: blank.length }));
   }).catch(failToast('檢查失敗')).finally(renderEdit);
 });
 $('#edit-rot-sel').addEventListener('click', () => { pushUndo(); edit.pages.forEach(p => { if (p.selected) p.rot = (p.rot + 90) % 360; }); renderEdit(); });
 $('#edit-del-sel').addEventListener('click', () => {
   pushUndo();
-  const s = selCount(); edit.pages = edit.pages.filter(p => !p.selected); toast(`已刪除 ${s} 頁，可按「復原」`); renderEdit();
+  const s = selCount(); edit.pages = edit.pages.filter(p => !p.selected); toast(tx('已刪除 {n} 頁，可按「復原」', { n: s })); renderEdit();
 });
 /* Exporting and finding blank pages read the open files until they finish; closing them under way breaks the job. */
 const editBusy = () => toolBusy($('#panel-edit'), '「編輯」正在處理這份檔案，請等完成（或按取消）再換檔案');
 $('#edit-clear').addEventListener('click', e => {
   if (editBusy()) return;
-  const b = e.currentTarget, disarm = () => { clearTimeout(b._disarm); b._armedAt = 0; b.textContent = '清空重來'; };
-  if (!b._armedAt) { b._armedAt = Date.now(); b.textContent = '再按一次確認清空'; b._disarm = setTimeout(disarm, 3000); return; }
+  const b = e.currentTarget, disarm = () => { clearTimeout(b._disarm); b._armedAt = 0; b.textContent = tx('清空重來'); };
+  if (!b._armedAt) { b._armedAt = Date.now(); b.textContent = tx('再按一次確認清空'); b._disarm = setTimeout(disarm, 3000); return; }
   // The second click of a double-click lands a moment after the first: that is not a confirmation (clearing cannot
   // be undone).
   if (Date.now() - b._armedAt < 500) return;
@@ -349,14 +349,17 @@ async function fillDocInfo(pj) {
 }
 function updateOptsSummary() {
   const parts = [];
-  if ($('#edit-numbers').checked) parts.push('頁碼');
-  if ($('#hf-head').value.trim()) parts.push('頁首');
-  if ($('#hf-foot').value.trim()) parts.push('頁尾');
-  if (MD_FIELDS.some(k => $('#md-' + k).value.trim())) parts.push('文件資訊');
-  $('#edit-opts-sum').textContent = parts.length ? '已設定：' + parts.join('、') : '';
+  if ($('#edit-numbers').checked) parts.push(tx('頁碼@已設定的項目'));
+  if ($('#hf-head').value.trim()) parts.push(tx('頁首@已設定的項目'));
+  if ($('#hf-foot').value.trim()) parts.push(tx('頁尾@已設定的項目'));
+  if (MD_FIELDS.some(k => $('#md-' + k).value.trim())) parts.push(tx('文件資訊@已設定的項目'));
+  $('#edit-opts-sum').textContent = parts.length ? tx('已設定：{list}', { list: parts.join(tx('、')) }) : '';
 }
 $('#edit-opts').addEventListener('input', updateOptsSummary);
 $('#edit-opts').addEventListener('change', updateOptsSummary);
+/* The Chinese formats are shown as they will be stamped (translate="no" in index.html), with a note in English. */
+$('#pn-fmt option[value="zh"]').textContent = tx('第 1 頁@頁碼格式');
+$('#pn-fmt option[value="zhN"]').textContent = tx('第 1 頁，共 10 頁@頁碼格式');
 const PN_FMT = {
   n: (n) => `${n}`, nN: (n, N) => `${n} / ${N}`, zh: (n) => `第 ${n} 頁`, zhN: (n, N) => `第 ${n} 頁，共 ${N} 頁`,
   dash: (n) => `- ${n} -`, en: (n, N) => `Page ${n} of ${N}`
@@ -428,8 +431,8 @@ async function renderShapePng(a) {
 /* The pages and settings an export works on, as they are when it starts (see read in runJob()). */
 function editExportSettings(onlySel) {
   const list = onlySel ? edit.pages.filter(p => p.selected) : edit.pages.slice();
-  if (!list.length) { toast('沒有可匯出的頁面'); return null; }
-  if (!list.every(fillMeta)) { toast('頁面還在載入，請稍候再匯出'); return null; }
+  if (!list.length) { toast(tx('沒有可匯出的頁面')); return null; }
+  if (!list.every(fillMeta)) { toast(tx('頁面還在載入，請稍候再匯出')); return null; }
   return {
     pages: list.map(p => ({ ...p, annots: p.annots.map(a => ({ ...a })) })),
     st: stampOptions(), name: ensurePdf($('#edit-name').value), dateFmt: $('#te-datefmt').value,
@@ -437,7 +440,7 @@ function editExportSettings(onlySel) {
   };
 }
 async function exportEdit(onlySel, btn) {
-  await runJob(btn, '產生中…', async (check, signal, { pages, st, name, dateFmt, md, strip }) => {
+  await runJob(btn, tx('產生中…'), async (check, signal, { pages, st, name, dateFmt, md, strip }) => {
     const out = await PDFDocument.create({ updateMetadata: false });
     // Copy pages per source file (see pageCopier() in core.js); each source is let go once its pages are copied.
     const copier = pageCopier(out), copied = new Map(), byDoc = new Map();
@@ -449,8 +452,9 @@ async function exportEdit(onlySel, btn) {
     const font = st.num || st.head || st.foot ? await out.embedFont(StandardFonts.Helvetica) : null;
     const numbered = st.num ? pages.length - (st.num.skip ? 1 : 0) : 0, lastNo = st.num ? st.num.start + numbered - 1 : 0;
     // Replaced by functions: a string replacement reads $& or $$ in a file name as a pattern, not as text.
-    const fill = t => t.replace(/\{總頁\}/g, () => pages.length).replace(/\{日期\}/g, () => todayText(dateFmt))
-      .replace(/\{檔名\}/g, () => baseName(name));
+    // {page} {pages} {date} {name} work too, in either language.
+    const fill = t => t.replace(/\{(總頁|pages)\}/gi, () => pages.length).replace(/\{(日期|date)\}/gi, () => todayText(dateFmt))
+      .replace(/\{(檔名|name)\}/gi, () => baseName(name));
     const pictures = pictureCache(out);
     for (let i = 0; i < pages.length; i++) {
       check();
@@ -474,7 +478,7 @@ async function exportEdit(onlySel, btn) {
         const n = st.num.start + i - (st.num.skip ? 1 : 0);
         await drawLabel(out, page, st.num.fmt(n, lastNo), st.num.pos, st.size, font, R, pictures);
       }
-      for (const hf of [st.head, st.foot]) if (hf) await drawLabel(out, page, fill(hf.text).replace(/\{頁\}/g, i + 1), hf.pos, st.size, font, R, pictures);
+      for (const hf of [st.head, st.foot]) if (hf) await drawLabel(out, page, fill(hf.text).replace(/\{(頁|page)\}/gi, i + 1), hf.pos, st.size, font, R, pictures);
     }
     check();
     copier.finish(); // internal links, form fields, layers
@@ -482,11 +486,11 @@ async function exportEdit(onlySel, btn) {
     if (md.author) out.setAuthor(md.author);
     if (md.subject) out.setSubject(md.subject);
     if (md.keywords) out.setKeywords(md.keywords.split(/[,，、;；]+/).map(s => s.trim()).filter(Boolean));
-    if (!strip) { const now = new Date(); out.setCreator('紙匣'); out.setProducer('紙匣'); out.setCreationDate(now); out.setModificationDate(now); }
+    if (!strip) { const now = new Date(); out.setCreator(tx('紙匣')); out.setProducer(tx('紙匣')); out.setCreationDate(now); out.setModificationDate(now); }
     const bytes = await out.save({ useObjectStreams: true });
     await deliver(pdfFile(bytes, name), 'pdf', 'edit');
   }, { read: () => editExportSettings(onlySel) }).catch(failToast('匯出失敗'));
 }
 $('#edit-export').addEventListener('click', e => exportEdit(false, e.currentTarget));
 $('#edit-export-sel').addEventListener('click', e => exportEdit(true, e.currentTarget));
-registerTarget('pdf', 'edit', '編輯', loadEditFiles);
+registerTarget('pdf', 'edit', tx('編輯'), loadEditFiles);

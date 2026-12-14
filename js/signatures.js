@@ -12,12 +12,12 @@ function addSignature(sg) {
 function renderSigLists() {
   for (const host of [$('#sign-sig-list'), $('#te-sig-list')]) {
     host.innerHTML = '';
-    if (!sigs.list.length) { const p = document.createElement('p'); p.className = 'sig-empty'; p.textContent = '還沒有簽名，先手寫或上傳一個。'; host.append(p); continue; }
+    if (!sigs.list.length) { const p = document.createElement('p'); p.className = 'sig-empty'; p.textContent = tx('還沒有簽名，先手寫或上傳一個。'); host.append(p); continue; }
     sigs.list.forEach((sg, i) => {
       const it = document.createElement('div');
       it.className = 'sig-item'; it.dataset.i = i; it.tabIndex = 0; it.setAttribute('role', 'button');
-      it.setAttribute('aria-pressed', i === sigs.sel); it.setAttribute('aria-label', `簽名 ${i + 1}`);
-      it.innerHTML = `<img alt=""><button class="sig-x" data-del="${i}" aria-label="刪除這個簽名">${ICON.x}</button>`;
+      it.setAttribute('aria-pressed', i === sigs.sel); it.setAttribute('aria-label', tx('簽名 {n}', { n: i + 1 }));
+      it.innerHTML = `<img alt=""><button class="sig-x" data-del="${i}" aria-label="${tx('刪除這個簽名')}">${ICON.x}</button>`;
       it.querySelector('img').src = sg.src;
       host.append(it);
     });
@@ -29,11 +29,11 @@ function onSigListClick(e) {
     e.stopPropagation(); const i = +del.dataset.del; sigs.list.splice(i, 1);
     // The chosen signature stays chosen when another one is deleted.
     sigs.sel = !sigs.list.length ? -1 : i < sigs.sel ? sigs.sel - 1 : i === sigs.sel ? 0 : sigs.sel;
-    persistSigs(); renderSigLists(); toast('已刪除簽名'); return;
+    persistSigs(); renderSigLists(); toast(tx('已刪除簽名')); return;
   }
   const it = e.target.closest('.sig-item'); if (!it) return;
   sigs.sel = +it.dataset.i; renderSigLists();
-  if (te.page) toast('點頁面上要簽的位置');
+  if (te.page) toast(tx('點頁面上要簽的位置'));
 }
 $('#sign-sig-list').addEventListener('click', onSigListClick);
 $('#te-sig-list').addEventListener('click', onSigListClick);
@@ -51,8 +51,8 @@ function trimCanvas(cv, pad) {
   return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
 }
 async function uploadSignature(file) {
-  if (!isImage(file)) { toast(`「${file.name}」不是支援的圖片格式`, 'err'); return; }
-  let bmp; try { bmp = await createImageBitmap(file); } catch (e) { toast('這張圖片無法讀取', 'err'); return; }
+  if (!isImage(file)) { toast(tx('「{name}」不是支援的圖片格式', { name: file.name }), 'err'); return; }
+  let bmp; try { bmp = await createImageBitmap(file); } catch (e) { toast(tx('這張圖片無法讀取'), 'err'); return; }
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
   const ctx = cv.getContext('2d'); ctx.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
@@ -64,8 +64,8 @@ async function uploadSignature(file) {
   }
   ctx.putImageData(img, 0, 0);
   const sg = trimCanvas(cv, 4);
-  if (!sg) { toast('圖片裡找不到簽名筆跡', 'err'); return; }
-  addSignature(sg); toast('已加入簽名');
+  if (!sg) { toast(tx('圖片裡找不到簽名筆跡'), 'err'); return; }
+  addSignature(sg); toast(tx('已加入簽名'));
 }
 document.querySelectorAll('.sig-upload').forEach(inp => bindInput(inp, f => uploadSignature(f[0])));
 
@@ -104,10 +104,10 @@ document.querySelectorAll('[data-pen]').forEach(b => b.addEventListener('click',
 $('#sig-clear').addEventListener('click', clearPad);
 $('#sig-cancel').addEventListener('click', () => sigDlg.close());
 $('#sig-save').addEventListener('click', () => {
-  if (!pad.has) { toast('請先在框內簽名'); return; }
+  if (!pad.has) { toast(tx('請先在框內簽名')); return; }
   const sg = trimCanvas(sigCv, 6 * pad.dpr);
-  if (!sg) { toast('請先在框內簽名'); return; }
-  addSignature(sg); sigDlg.close(); toast('已儲存簽名');
+  if (!sg) { toast(tx('請先在框內簽名')); return; }
+  addSignature(sg); sigDlg.close(); toast(tx('已儲存簽名'));
 });
 $('#sign-new').addEventListener('click', openSigPad);
 $('#te-sig-new').addEventListener('click', openSigPad);
@@ -117,11 +117,11 @@ renderSigLists();
 /* ================= SIGN (entry point; signing happens in the page editor) ================= */
 async function startSigning(files) {
   if (editBusy()) return; // signing replaces the editor's files
-  if (!sigs.list.length) toast('先建立一個簽名，就能直接點頁面放上去');
+  if (!sigs.list.length) toast(tx('先建立一個簽名，就能直接點頁面放上去'));
   await loadEditFiles(files, p => { showTab('edit'); try { history.replaceState(null, '', '#edit'); } catch (e) {} openTextEditor(p, 'sig'); }, null, true);
 }
 bindInput($('#sign-input'), startSigning);
-registerTarget('pdf', 'sign', '簽名', startSigning);
+registerTarget('pdf', 'sign', tx('簽名'), startSigning);
 registerTool('sign', { owner: 'edit' }); // signing happens in 編輯's editor, on its files
 acceptFiles($('#sign-drop'), $('#sign-drop'), startSigning);
 onSample($('#sign-sample'), async () => startSigning([pdfFile(await makeSample('Service Agreement', 2, [.11, .31, .72]), 'service-agreement.pdf')]));

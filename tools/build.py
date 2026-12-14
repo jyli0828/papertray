@@ -55,7 +55,11 @@ def inline_assets(html):
     icon = 'data:image/svg+xml;base64,' + base64.b64encode(read('icons/icon.svg').encode('utf-8')).decode('ascii')
     html = html.replace('href="icons/icon.svg"', f'href="{icon}"').replace('src="icons/icon.svg"', f'src="{icon}"')
     html = re.sub(r'<link rel="stylesheet" href="((?!https?:)[^"]+)">', css, html)
+    # The English dictionary is loaded on demand from js/i18n.js; a single file carries it, right after i18n.js.
+    html = html.replace('<script src="js/i18n.js"></script>',
+                        '<script src="js/i18n.js"></script>\n<script src="js/i18n-en.js"></script>')
     html = re.sub(r'<script src="((?!https?:)[^"]+)"></script>', js, html)
+    html = html.replace('const I18N_LAZY = true;', 'const I18N_LAZY = false;')
     # Libraries load on demand from the paths in js/core.js (LIBS); in the bundles those paths point at cdnjs.
     for local, url in CDN.items():
         html = html.replace(f"'{local}'", f"'{url}'")

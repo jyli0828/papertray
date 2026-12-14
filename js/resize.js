@@ -13,7 +13,7 @@ const pageDisp = page => {
 };
 async function loadResize(files) {
   const f = files[0];
-  if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 檔`, 'err'); return; }
+  if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 檔', { name: f.name }), 'err'); return; }
   const got = await readPdf(f); if (!got) return; // a password-protected file is unlocked here first
   const { bytes } = got;
   let doc;
@@ -23,13 +23,13 @@ async function loadResize(files) {
   doc.getPages().forEach((pg, i) => {
     const [w, h] = pageDisp(pg).dims;
     if (i === 0) rs.first = [w, h];
-    const key = paperName(w, h) + (w > h ? ' 橫' : '');
+    const key = w > h ? tx('{paper} 橫', { paper: paperName(w, h) }) : paperName(w, h);
     counts.set(key, (counts.get(key) || 0) + 1);
   });
   Object.assign(rs, { name: f.name, src, size: bytes.length, n: doc.getPageCount() });
   $('#rs-fname').textContent = f.name;
-  $('#rs-fmeta').textContent = `${rs.n} 頁 · ${fmtSize(bytes.length)} · ` + [...counts].map(([k, v]) => `${k} ×${v}`).join('、');
-  $('#rs-name').value = baseName(f.name) + '-調整尺寸.pdf';
+  $('#rs-fmeta').textContent = tx('{n} 頁 · {size}', { n: rs.n, size: fmtSize(bytes.length) }) + ' · ' + [...counts].map(([k, v]) => `${k} ×${v}`).join(tx('、'));
+  $('#rs-name').value = baseName(f.name) + tx('-調整尺寸.pdf');
   $('#rs-empty').hidden = true; $('#rs-work').hidden = false; $('#rs-progress').hidden = true;
   updateRsSummary();
 }
@@ -38,8 +38,8 @@ function setRsMode(m) {
   $('#rs-m-fit').setAttribute('aria-pressed', m === 'fit'); $('#rs-m-crop').setAttribute('aria-pressed', m === 'crop');
   $('#rs-fit-opts').hidden = m !== 'fit'; $('#rs-crop-opts').hidden = m !== 'crop';
   $('#rs-note').textContent = m === 'fit'
-    ? '內容以原本的向量形式放進新頁面，文字仍可選取；原頁面上的超連結和表單欄位不會保留。'
-    : '找出每頁有內容的範圍，把四周的空白裁掉。只改變顯示範圍，內容本身不變；全白的頁面會保持原樣。';
+    ? tx('內容以原本的向量形式放進新頁面，文字仍可選取；原頁面上的超連結和表單欄位不會保留。')
+    : tx('找出每頁有內容的範圍，把四周的空白裁掉。只改變顯示範圍，內容本身不變；全白的頁面會保持原樣。');
   updateRsSummary();
 }
 $('#rs-m-fit').addEventListener('click', () => setRsMode('fit'));
@@ -48,15 +48,15 @@ $('#rs-m-crop').addEventListener('click', () => setRsMode('crop'));
 function rsTarget() { return $('#rs-size').value === 'first' ? rs.first.slice() : PAPERS[$('#rs-size').value].slice(); }
 function updateRsSummary() {
   if (!rs.src) return;
-  if (rs.mode === 'crop') { $('#rs-summary').textContent = `會裁切 ${rs.n} 頁的白邊`; return; }
+  if (rs.mode === 'crop') { $('#rs-summary').textContent = tx('會裁切 {n} 頁的白邊', { n: rs.n }); return; }
   const [w, h] = rsTarget();
-  $('#rs-summary').textContent = `${rs.n} 頁都改成 ${paperName(w, h)}（${Math.round(w * 25.4 / 72)} × ${Math.round(h * 25.4 / 72)} mm）`;
+  $('#rs-summary').textContent = tx('{n} 頁都改成 {paper}（{w} × {h} mm）', { n: rs.n, paper: paperName(w, h), w: Math.round(w * 25.4 / 72), h: Math.round(h * 25.4 / 72) });
 }
 setRsMode('fit');
 function rsProgress(i, n) {
   $('#rs-progress').hidden = false;
   $('#rs-bar').style.width = (i / n * 100) + '%';
-  $('#rs-plabel').textContent = i < n ? `處理第 ${i + 1} / ${n} 頁` : `完成 ${n} 頁`;
+  $('#rs-plabel').textContent = i < n ? tx('處理第 {i} / {n} 頁', { i: i + 1, n }) : tx('完成 {n} 頁', { n });
 }
 /* A page of another document as a picture-like object in out (a Form XObject, which page.drawPage() draws), the box
    cb of it showing: what out.embedPage() makes, without three costs of it.
@@ -165,7 +165,7 @@ async function resizeCrop(check, o) {
   } finally { lanes.close(); pj.loadingTask.destroy(); }
   return { bytes: await doc.save({ useObjectStreams: true }), cropped };
 }
-$('#rs-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…', async check => {
+$('#rs-go').addEventListener('click', e => runJob(e.currentTarget, tx('處理中…'), async check => {
   // The settings as they are now: changing one while this runs must not reach only some of the pages.
   const o = { mode: rs.mode, target: rsTarget(), orient: $('#rs-orient').value, scaleMode: $('#rs-scale').value,
     m: +$('#rs-margin').value, pad: +$('#rs-pad').value }, name = ensurePdf($('#rs-name').value);
@@ -173,13 +173,13 @@ $('#rs-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…
   if (o.mode === 'fit') bytes = await resizeFit(check, o);
   else {
     const r = await resizeCrop(check, o); bytes = r.bytes;
-    toast(r.cropped ? `裁掉了 ${r.cropped} 頁的白邊` : '沒有找到可以裁掉的白邊');
+    toast(r.cropped ? tx('裁掉了 {n} 頁的白邊', { n: r.cropped }) : tx('沒有找到可以裁掉的白邊'));
   }
   await deliver(pdfFile(bytes, name), 'pdf', 'resize');
 }).catch(failToast('處理失敗')));
 bindInput($('#rs-input'), loadResize);
 acceptFiles($('#panel-resize'), $('#rs-drop'), loadResize);
-registerTarget('pdf', 'resize', '調整尺寸', loadResize);
+registerTarget('pdf', 'resize', tx('調整尺寸'), loadResize);
 $('#rs-change').addEventListener('click', () => $('#rs-input').click());
 onSample($('#rs-sample'), async () => {
   // Three pages of different sizes with generous margins, so both modes have something to do.

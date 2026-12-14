@@ -100,6 +100,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tab { border: 0; background: transparent; border-radius: 6px; padding: 10px 4px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; color: var(--accent); font-size: 14px; font-weight: 500; text-align: center; }
 .tab svg { width: 22px; height: 22px; flex: none; }
 .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; color: var(--ink); padding: 0 3px; }
+/* English names are longer than the two to four characters of Chinese: they may take a second line. */
+html[lang="en"] .tab span { white-space: normal; text-wrap: balance; line-height: 1.2; }
 .tab:hover { background: var(--mark-soft); }
 .tab-home:hover { background: var(--manila); }
 .tab-home span { color: inherit; font-family: var(--font-display); font-weight: 700; font-size: 16px; }
@@ -635,3 +637,4 @@ dialog.pwask::backdrop { background: rgba(8, 14, 18, .5); }
 .pwask-btns label.check { margin-right: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
 
 .install-btn { font-size: 13px; }
+.lang-btn { font-size: 13px; }

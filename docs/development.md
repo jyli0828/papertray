@@ -55,7 +55,9 @@ papertray/
 
 | 檔案 | 內容 |
 |---|---|
-| `core.js` | 共用基礎，必須第一個載入。見下方「共用機制」 |
+| `i18n.js` | 介面語言：`tx()`、決定中文或英文、英文時載入 `i18n-en.js` 並翻譯頁面。必須第一個載入，見下方「介面語言」 |
+| `i18n-en.js` | 英文字典（不在 `index.html` 裡，只有英文時由 `i18n.js` 載入） |
+| `core.js` | 共用基礎，在 `i18n.js` 之後載入。見下方「共用機制」 |
 | `samples.js` | 「合併」首頁的兩份範例檔（預先產生的 base64，開啟時不必載入函式庫） |
 | `inpaint-wasm.js` | 去浮水印補圖的 WebAssembly 版（`tools/inpaint/build.sh` 產生，base64；不要手改） |
 | `inpaint.js` | 去浮水印的補圖演算法（會被包成 Web Worker）；瀏覽器跑不了 WebAssembly 版時用它 |
@@ -80,6 +82,20 @@ papertray/
 | `unmark.js` | 去浮水印的介面 |
 | `home.js` | 「全部工具」首頁：依放入的檔案推薦工具、搜尋工具、Ctrl+K |
 | `app.js` | 分頁切換、記住上次用的工具、註冊 service worker，必須最後載入 |
+
+## 介面語言（`js/i18n.js`）
+
+介面有繁體中文和英文。程式和 `index.html` 裡寫的都是中文，**中文原文就是字典的 key**：`tx('合併')` 在中文是「合併」，在英文是 `js/i18n-en.js` 裡的 `'Merge'`。中文介面不需要字典，也不載入它。
+
+- **選語言**：網址的 `?lang=en`／`?lang=zh`（會記住），否則用上次選的，否則看瀏覽器：中文就用中文，其他語言用英文。頁首的「English／中文」切換後重新載入頁面。
+- **字典只在英文時載入**：`i18n.js` 在頁面還在讀取時寫入 `<script src="js/i18n-en.js">`，所以它在 `core.js` 之前執行完。它呼叫 `i18nDict()`，把整個頁面（文字和 `title`、`placeholder`、`aria-label`、`value` 等屬性）依字典換成英文，接著其他 js/ 檔才開始執行。`sw.js` 另外把它列進離線快取；單一檔案版由 `tools/build.py` 直接放進檔案裡（`I18N_LAZY = false`）。
+- **程式裡的文字**一律用 `tx()`：帶變數的寫成 `tx('「{name}」不是 PDF 檔', { name: f.name })`（`{}` 裡只能用英文字母、數字、底線）。英文要看數量變化時，字典的值寫成函式：`'{n} 頁 · {size}': p => \`${plural(p.n, 'page')} · ${p.size}\``。
+- **同一個中文、不同英文**：key 後面加 `@` 註記，例如「簽名」當工具名是 `'簽名'` → Sign，當名詞是 `'簽名@名詞'` → Signature；中文顯示的是 `@` 前面的部分。
+- **HTML**：一般不用做什麼，加字典就好（key 是把連續空白縮成一個空格、去掉頭尾空白後的文字）。句子被 `<kbd>`、`<span>` 切開、英文語序又不同時，在元素上加 `data-i18n="key"`，整段內容換成字典裡那個 key 的值。`translate="no"` 的部分不翻譯，例如會原樣印進 PDF 的「第 1 頁」格式、民國日期範例。
+- **自己會翻譯參數的函式**：`toolBusy(panel, msg)` 和 `failToast(what)` 傳中文原文即可，不要再包 `tx()`。其他（`toast()`、`busy()`、`runJob()`、`registerTarget()`、`new Error()`……）都要自己包。
+- **使用者的內容不翻譯**：印進 PDF 的文字（頁碼、日期、浮水印、「僅供 ○○ 使用」）是使用者的選擇，中文選項都保留；只有預設值在英文介面改成英文。
+- **檢查漏掉的**：英文模式下執行 `i18nMissing()`，列出頁面上還是中文的文字，以及 `tx()` 查不到的 key。測試「英文介面：每個工具都沒有漏翻的中文」會逐一打開每個工具、用範例跑一次再檢查。
+- 改了介面文字或新增文字時，記得在 `js/i18n-en.js` 加上英文；中文 key 改了，英文那一行的 key 也要跟著改。
 
 ## 共用機制（`js/core.js`）
 
@@ -159,7 +175,8 @@ papertray/
    - 留著檔案就 `registerHolder()`；
    - 加一個「用範例試試」按鈕，產生範例檔（不要放真實的個人資料）。
 5. `css/styles.css`：先用現有的元件（`.drop`、`.doc-card`、`.optgrid`、`.footer-bar`、`.progress`、`.note`）；新的顏色用 `:root` 的變數，深色模式也要看過。
-6. 文件：README 的工具表（中文版 `README.md` 和英文版 `README.en.md` 都要改）、`docs/features.md`；用了新的函式庫就更新 `docs/third-party.md` 和 `tools/build.py` 的 `CDN` 表。
+6. 英文：程式裡的文字用 `tx()` 包起來，新的文字（含 `index.html` 裡的）在 `js/i18n-en.js` 加上英文，見「介面語言」。
+7. 文件：README 的工具表（中文版 `README.md` 和英文版 `README.en.md` 都要改）、`docs/features.md`；用了新的函式庫就更新 `docs/third-party.md` 和 `tools/build.py` 的 `CDN` 表。
 
 ## 發布
 
@@ -225,7 +242,7 @@ node tests/run.mjs
 - `node tests/run.mjs 拆分 合併`：只跑名稱含有這些字的測試；`--skip-slow` 略過文字辨識；`--headed` 開著視窗看過程。
 - `--file`：改成直接開啟 `index.html`（`file://`），也就是使用者雙擊開啟的情況；`--bundle`：測試單一檔案版 `dist/紙匣.html`（先執行 `python tools/build.py`，需要網路）。三種都要通過。
 - 測試在 `tests/cases.mjs`：每個 `run()` 在頁面裡執行，`js/` 的所有名稱都能直接用，另外有 `tests/helpers.js` 的 `T`（`T.result()` 等工具產生結果、`T.pdfText()` 讀出 PDF 的文字、`T.ink()` 找出頁面上某種顏色畫在哪裡、`T.eq()`／`T.ok()` 檢查）。
-- 測試的選項：`slow: true` 可用 `--skip-slow` 略過；`http: true` 只在本機伺服器下跑（離線快取、文字辨識）；`viewport` 模擬手機；`offline: true` 先跑 `run()`，再斷網重新開啟頁面跑 `after()`；`stallFonts: 'all'`／`'files'` 讓 Google Fonts 的請求（或只有字型檔）一直沒有回應，模擬會吃掉連線的網路。
+- 測試的選項：`lang: 'en'` 用英文介面開啟（預設中文，網址加上 `?lang=zh`，不受瀏覽器語言影響）；`slow: true` 可用 `--skip-slow` 略過；`http: true` 只在本機伺服器下跑（離線快取、文字辨識）；`viewport` 模擬手機；`offline: true` 先跑 `run()`，再斷網重新開啟頁面跑 `after()`；`stallFonts: 'all'`／`'files'` 讓 Google Fonts 的請求（或只有字型檔）一直沒有回應，模擬會吃掉連線的網路。
 - 測試失敗的情況：`run()` 丟出錯誤、逾時、主控台有錯誤或未處理的例外，或出現沒預期的錯誤提示（預期會出錯的測試設 `T.allowErrors = true`）。
 - 涵蓋每個工具的主要流程；旋轉過、裁切框不在原點的頁面；表單和內部連結經過編輯、合併、拆分；取消、處理中放入新檔案、背景程式當掉、壞掉的檔案；斷網重新開啟；以及修過的每個錯誤。新增工具或修好錯誤時，在 `cases.mjs` 加一個測試。
 
@@ -240,7 +257,7 @@ node tests/run.mjs
 ## 慣例
 
 - 外觀取自辦公室的紙匣和文件櫃：鋼櫃灰的底、影印紙白的工作區、牛皮紙色的卷宗（工具分類）、原子筆藍的主要按鈕與圖示；螢光筆黃（`--mark`）只用來標示「目前這個」（開著的工具、最推薦的工具），不要拿來裝飾。標題和分類標籤用霞鶩文楷（`--font-display`），其他都用 Noto Sans TC。
-- 介面文字用繁體中文、全形標點；按鈕寫動作（「產生 PDF」「解除密碼」），錯誤訊息說明怎麼辦。
+- 介面文字用繁體中文、全形標點；按鈕寫動作（「產生 PDF」「解除密碼」），錯誤訊息說明怎麼辦。英文版同樣簡潔、用英式拼字（organise、recognise、colour），「」換成英文引號 "…"。
 - 外部資源（目前只有 Google Fonts）不能擋住頁面：連不上或一直沒有回應時，紙匣也要照常啟動、照常做完工作。等網路字型一律用 `loadFont()`／`ensureFont()`，它們最多等 3 秒。
 - 程式註解用英文，寫「為什麼」，不重述程式在做什麼。
 - 2 格縮排、單引號、每個檔案開頭 `'use strict'`。

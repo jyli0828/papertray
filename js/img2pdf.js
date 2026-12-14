@@ -67,11 +67,11 @@ async function addImages(files) {
   const pics = await mapLimit(files, LIST_DECODES, f => isImage(f) ? listPicture(f) : null);
   files.forEach((f, i) => {
     const { value: p, error } = pics[i];
-    if (error) toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err');
-    else if (!p) toast(`「${f.name}」不是支援的圖片格式`, 'err');
+    if (error) toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err');
+    else if (!p) toast(tx('「{name}」不是支援的圖片格式', { name: f.name }), 'err');
     else imgs.items.push({ id: uid(), name: f.name, size: f.size, file: f, url: p.url, w: p.w, h: p.h, kind: p.kind });
   });
-  if (imgs.items.length && $('#img-name').value === '圖片.pdf') $('#img-name').value = baseName(stemName(imgs.items[0].name)) + '.pdf';
+  if (imgs.items.length && $('#img-name').value === tx('圖片.pdf')) $('#img-name').value = baseName(stemName(imgs.items[0].name)) + '.pdf';
   renderImgs();
 }
 function renderImgs() {
@@ -82,12 +82,12 @@ function renderImgs() {
     li.className = 'file-row'; li.draggable = true; li.dataset.id = it.id;
     li.innerHTML = `<img class="img-thumb" alt="" draggable="false">
       <span class="idx">${i + 1}</span>
-      <div class="file-main"><div class="file-name"></div><div class="file-meta">${it.w} × ${it.h} px · ${fmtSize(it.size)}${it.scan ? ' <span class="chip soft">已校正</span>' : ''}</div></div>
+      <div class="file-main"><div class="file-name"></div><div class="file-meta">${it.w} × ${it.h} px · ${fmtSize(it.size)}${it.scan ? ` <span class="chip soft">${tx('已校正')}</span>` : ''}</div></div>
       <div class="row-btns">
-        <button class="btn mini-btn" data-act="scan" title="拉正翻拍的文件、去陰影、轉黑白">${ICON.scan}校正</button>
-        <button class="icon-btn" data-act="up" aria-label="上移" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
-        <button class="icon-btn" data-act="down" aria-label="下移" ${i === n - 1 ? 'disabled' : ''}>${ICON.down}</button>
-        <button class="icon-btn danger" data-act="remove" aria-label="移除">${ICON.x}</button>
+        <button class="btn mini-btn" data-act="scan" title="${tx('拉正翻拍的文件、去陰影、轉黑白')}">${ICON.scan}${tx('校正')}</button>
+        <button class="icon-btn" data-act="up" aria-label="${tx('上移')}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+        <button class="icon-btn" data-act="down" aria-label="${tx('下移')}" ${i === n - 1 ? 'disabled' : ''}>${ICON.down}</button>
+        <button class="icon-btn danger" data-act="remove" aria-label="${tx('移除')}">${ICON.x}</button>
       </div>`;
     li.querySelector('img').src = it.url;
     li.querySelector('.file-name').textContent = it.name;
@@ -95,7 +95,7 @@ function renderImgs() {
   });
   $('#img-empty').hidden = n > 0;
   setJobButton($('#img-go'), { disabled: !n });
-  $('#img-summary').textContent = n ? `${n} 張圖片 → ${n} 頁 PDF` : '';
+  $('#img-summary').textContent = n ? tx('{n} 張圖片 → {n} 頁 PDF', { n }) : '';
 }
 $('#img-list').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -110,7 +110,7 @@ $('#img-list').addEventListener('click', e => {
 });
 makeSortable($('#img-list'), '.file-row', () => imgs.items, renderImgs, false);
 bindInput($('#img-input'), addImages);
-registerTarget('image', 'img2pdf', '圖片轉 PDF', addImages);
+registerTarget('image', 'img2pdf', tx('圖片轉 PDF'), addImages);
 acceptFiles($('#panel-img2pdf'), $('#img-drop'), addImages);
 onSample($('#img-sample'), async () => {
   const files = [];
@@ -137,7 +137,7 @@ async function imageBytesFor(it) {
   cv.width = cv.height = 0;
   return { kind: 'jpg', bytes: new Uint8Array(await blob.arrayBuffer()) };
 }
-$('#img-go').addEventListener('click', e => runJob(e.currentTarget, '轉換中…', async check => {
+$('#img-go').addEventListener('click', e => runJob(e.currentTarget, tx('轉換中…'), async check => {
   const sizeOpt = $('#img-size').value, orient = $('#img-orient').value, margin = +$('#img-margin').value, name = ensurePdf($('#img-name').value);
   const PAPER = { a4: [595.28, 841.89], letter: [612, 792] };
   const out = await PDFDocument.create();

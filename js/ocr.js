@@ -10,20 +10,22 @@ const OCR_LIB = {
   core: 'lib/tesseract/tesseract-core-simd-lstm.wasm.js',
   lang: 'lib/tesseract/lang' // in the bundles: a CDN address, and Tesseract then fetches each language from its own package
 };
-const OCR_LANGS = 'chi_tra+eng';
+/* The languages read by default (PDF 轉圖片 → 文字 TXT, and the 語言 choice as the page opens): in the English interface
+   English only, which is faster and does not turn specks into Chinese characters. */
+const OCR_LANGS = LANG === 'en' ? 'eng' : 'chi_tra+eng';
 const ocrEng = { worker: null, langs: '', idle: 0, onProgress: null };
 let ocrQueue = Promise.resolve();
 const normRot = r => ((r % 360) + 360) % 360;
 const ocrUrl = p => new URL(p, location.href).href;
 function ocrProgressText(m) {
-  if (!m || !m.status) return '準備中…';
-  if (m.status === 'recognizing text') return `辨識中 ${Math.round((m.progress || 0) * 100)}%`;
-  return '載入文字辨識引擎（第一次約 8 MB）…';
+  if (!m || !m.status) return tx('準備中…');
+  if (m.status === 'recognizing text') return tx('辨識中 {n}%', { n: Math.round((m.progress || 0) * 100) });
+  return tx('載入文字辨識引擎（第一次約 8 MB）…');
 }
 async function ocrStart(langs) {
   if (ocrEng.worker && ocrEng.langs === langs) return ocrEng.worker;
   ocrStop();
-  if (location.protocol === 'file:') throw new Error('直接開啟 index.html 時，瀏覽器不允許文字辨識需要的背景程式。請照說明用本機伺服器開啟紙匣');
+  if (location.protocol === 'file:') throw new Error(tx('直接開啟 index.html 時，瀏覽器不允許文字辨識需要的背景程式。請照說明用本機伺服器開啟紙匣'));
   if (!window.Tesseract) await loadScript('tesseract');
   const remote = /^https?:/.test(OCR_LIB.lang);
   let w;
@@ -37,7 +39,7 @@ async function ocrStart(langs) {
     await w.setParameters({ user_defined_dpi: '300', preserve_interword_spaces: '1' });
   } catch (e) {
     if (w) w.terminate().catch(() => {});
-    throw new Error('文字辨識引擎載入失敗' + (remote ? '，請檢查網路連線後再試一次' : ''));
+    throw new Error(remote ? tx('文字辨識引擎載入失敗，請檢查網路連線後再試一次') : tx('文字辨識引擎載入失敗'));
   }
   ocrEng.worker = w; ocrEng.langs = langs;
   return w;
@@ -173,21 +175,24 @@ const tidyOcr = s => s.replace(/([⺀-鿿　-〿＀-￯]) +(?=[⺀-鿿　-〿＀
    pages that had none (the pages themselves are untouched, so nothing gets blurrier or bigger than the text), or the
    text as a .txt file. */
 const ocrTab = { name: '', pj: null, size: 0, n: 0, hasText: [] };
+/* The ending of the searchable PDF's name, document-可搜尋.pdf; the name field swaps it for .txt and back. */
+const OCR_SFX = tx('-可搜尋@檔名'), OCR_SFX_RE = OCR_SFX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+if (LANG === 'en') $('#ocr-lang').value = OCR_LANGS; // 繁體中文＋英文 stays the default in Chinese (as in index.html)
 const ocrSlot = pdfSlot('ocr', 'ocr', ocrTab, { blank: () => ({ name: '', pj: null, size: 0, n: 0, hasText: [] }) }); // see pdfSlot() in core.js
 async function loadOcr(files) {
   let f = files[0];
   if (!f) return;
   if (!isPdf(f)) {
     const imgs = await prepImages(files.filter(isImage));
-    if (!imgs.length) { toast(`「${f.name}」不是 PDF 或圖片`, 'err'); return; }
+    if (!imgs.length) { toast(tx('「{name}」不是 PDF 或圖片', { name: f.name }), 'err'); return; }
     try { f = await imagesToPdf(imgs, stemName(imgs[0].name) + '.pdf'); }
-    catch (e) { toast('圖片無法讀取，可能已損壞。', 'err'); return; }
+    catch (e) { toast(tx('圖片無法讀取，可能已損壞。'), 'err'); return; }
   }
   const o = await ocrSlot.open(f); if (!o) return;
   const { pj, size } = o;
-  if (!await ocrSlot.take(o, `${pj.numPages} 頁 · ${fmtSize(size)} · 檢查文字中…`)) return;
+  if (!await ocrSlot.take(o, tx('{n} 頁 · {size}', { n: pj.numPages, size: fmtSize(size) }) + ' · ' + tx('檢查文字中…'))) return;
   ocrTab.n = pj.numPages;
-  $('#ocr-name').value = baseName(f.name) + '-可搜尋.pdf';
+  $('#ocr-name').value = baseName(f.name) + OCR_SFX + '.pdf';
   $('#ocr-progress').hidden = true;
   updateOcrSummary();
   // 50 pages asked for at a time (see eachPage() in core.js): one by one, a 1000-page file took 2 s to check.
@@ -201,8 +206,8 @@ async function loadOcr(files) {
     has.forEach((v, k) => { ocrTab.hasText[i + k] = v; });
   }
   const scans = ocrTab.hasText.filter(t => !t).length;
-  $('#ocr-fmeta').textContent = `${pj.numPages} 頁 · ${fmtSize(size)} · ` +
-    (!scans ? '每一頁都已經有文字' : scans === pj.numPages ? '全部是掃描的圖片（沒有文字）' : `${scans} 頁沒有文字`);
+  $('#ocr-fmeta').textContent = tx('{n} 頁 · {size}', { n: pj.numPages, size: fmtSize(size) }) + ' · ' +
+    (!scans ? tx('每一頁都已經有文字') : scans === pj.numPages ? tx('全部是掃描的圖片（沒有文字）') : tx('{n} 頁沒有文字', { n: scans }));
   updateOcrSummary();
 }
 function ocrTargets() {
@@ -212,23 +217,23 @@ function ocrTargets() {
 function updateOcrSummary() {
   const txt = $('#ocr-out').value === 'txt', checking = ocrTab.hasText.length < ocrTab.n, k = ocrTargets().length;
   const nameEl = $('#ocr-name');
-  if (txt && /\.pdf$/i.test(nameEl.value)) nameEl.value = nameEl.value.replace(/(-可搜尋)?\.pdf$/i, '.txt');
-  if (!txt && /\.txt$/i.test(nameEl.value)) nameEl.value = nameEl.value.replace(/\.txt$/i, '-可搜尋.pdf');
-  $('#ocr-summary').textContent = checking ? '檢查哪些頁面需要辨識…'
-    : !k ? (txt ? `${ocrTab.n} 頁都有文字，直接抽出` : '每一頁都已經有文字，可以直接搜尋')
-    : `要辨識 ${k} 頁，每頁約 5–20 秒`;
-  setJobButton($('#ocr-go'), { disabled: checking || (!txt && !k), text: txt ? '辨識並抽出文字' : '辨識文字' });
+  if (txt && /\.pdf$/i.test(nameEl.value)) nameEl.value = nameEl.value.replace(new RegExp(`(${OCR_SFX_RE})?\\.pdf$`, 'i'), '.txt');
+  if (!txt && /\.txt$/i.test(nameEl.value)) nameEl.value = nameEl.value.replace(/\.txt$/i, OCR_SFX + '.pdf');
+  $('#ocr-summary').textContent = checking ? tx('檢查哪些頁面需要辨識…')
+    : !k ? (txt ? tx('{n} 頁都有文字，直接抽出', { n: ocrTab.n }) : tx('每一頁都已經有文字，可以直接搜尋'))
+    : tx('要辨識 {n} 頁，每頁約 5–20 秒', { n: k });
+  setJobButton($('#ocr-go'), { disabled: checking || (!txt && !k), text: txt ? tx('辨識並抽出文字') : tx('辨識文字') });
 }
 ['#ocr-out', '#ocr-scope', '#ocr-lang'].forEach(s => $(s).addEventListener('change', updateOcrSummary));
 function ocrProgress(k, n, msg) {
   $('#ocr-progress').hidden = false;
   const part = msg && msg.status === 'recognizing text' ? msg.progress || 0 : 0;
   $('#ocr-bar').style.width = ((k + part) / Math.max(1, n) * 100) + '%';
-  $('#ocr-plabel').textContent = k < n ? `第 ${k + 1} / ${n} 頁 · ${ocrProgressText(msg)}` : `完成 ${n} 頁`;
+  $('#ocr-plabel').textContent = k < n ? tx('第 {i} / {n} 頁', { i: k + 1, n }) + ' · ' + ocrProgressText(msg) : tx('完成 {n} 頁', { n });
 }
 $('#ocr-go').addEventListener('click', e => {
   const read = () => ({ txt: $('#ocr-out').value === 'txt', langs: $('#ocr-lang').value, pj: ocrTab.pj, targets: new Set(ocrTargets()) });
-  runJob(e.currentTarget, '辨識中…', async (check, signal, { txt, langs, pj, targets }) => {
+  runJob(e.currentTarget, tx('辨識中…'), async (check, signal, { txt, langs, pj, targets }) => {
     const lib = txt ? null : await PDFDocument.load(await pj.getData(), { updateMetadata: false });
     const parts = []; let k = 0, found = 0, fontRef = null;
     ocrProgress(0, targets.size);
@@ -253,29 +258,29 @@ $('#ocr-go').addEventListener('click', e => {
         text = runsToText((await pg.getTextContent()).items, pg.getViewport({ scale: 1 }));
         pg.cleanup();
       }
-      if (txt) parts.push(ocrTab.n > 1 ? `──── 第 ${i + 1} 頁 ────\n\n${text || '（這一頁辨識不出文字）'}` : text);
+      if (txt) parts.push(ocrTab.n > 1 ? `${tx('──── 第 {n} 頁 ────', { n: i + 1 })}\n\n${text || tx('（這一頁辨識不出文字）')}` : text);
     }
-    if (targets.size && !found) { toast('辨識不出任何文字。照片太模糊、太暗，或字太小時會這樣；可以先用「圖片轉 PDF」的校正功能拉正、調亮再試。', 'err'); return; }
+    if (targets.size && !found) { toast(tx('辨識不出任何文字。照片太模糊、太暗，或字太小時會這樣；可以先用「圖片轉 PDF」的校正功能拉正、調亮再試。'), 'err'); return; }
     // The name field follows 輸出 (.pdf ↔ .txt); switched while this ran, it has the other one's ending.
     const asked = $('#ocr-name').value.trim();
     if (txt) {
-      const name = asked.replace(/\.txt$/i, '').replace(/(-可搜尋)?\.pdf$/i, '') + '.txt';
+      const name = asked.replace(/\.txt$/i, '').replace(new RegExp(`(${OCR_SFX_RE})?\\.pdf$`, 'i'), '') + '.txt';
       await deliver(new File(['﻿' + parts.join('\n\n\n')], name, { type: 'text/plain;charset=utf-8' }), 'text', 'ocr');
     } else {
       const bytes = await lib.save({ useObjectStreams: true });
-      await deliver(pdfFile(bytes, asked.replace(/\.txt$/i, '-可搜尋.pdf')), 'pdf', 'ocr');
-      toast(`已辨識 ${found} 頁，文字可以搜尋、選取和複製`);
+      await deliver(pdfFile(bytes, asked.replace(/\.txt$/i, OCR_SFX + '.pdf')), 'pdf', 'ocr');
+      toast(tx('已辨識 {n} 頁，文字可以搜尋、選取和複製', { n: found }));
     }
   }, { read }).catch(failToast('辨識失敗'));
 });
 bindInput($('#ocr-input'), loadOcr);
 acceptFiles($('#panel-ocr'), $('#ocr-drop'), loadOcr);
 $('#ocr-change').addEventListener('click', () => $('#ocr-input').click());
-registerTarget('pdf', 'ocr', '文字辨識', loadOcr);
-registerTarget('image', 'ocr', '文字辨識', loadOcr);
+registerTarget('pdf', 'ocr', tx('文字辨識'), loadOcr);
+registerTarget('image', 'ocr', tx('文字辨識'), loadOcr);
 /* A made-up page of meeting minutes, drawn as a slightly crooked, slightly grey scan: there is no text layer, only a picture. */
 $('#ocr-sample').addEventListener('click', async e => {
-  await busy(e.currentTarget, '產生中…', async () => {
+  await busy(e.currentTarget, tx('產生中…'), async () => {
     const W = 1240, H = 1754, cv = document.createElement('canvas'); cv.width = W; cv.height = H; // A4 at 150 dpi
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#f3f1ec'; ctx.fillRect(0, 0, W, H);
@@ -286,7 +291,7 @@ $('#ocr-sample').addEventListener('click', async e => {
       [28, '一、上月收支：管理費收入 486,500 元，支出 412,300 元。'], [28, '二、電梯保養合約明年到期，請三家廠商報價後再議。'],
       [28, '三、停車場照明換成 LED 燈，預算 38,000 元，全數通過。'], [28, '四、垃圾分類問題，將在公布欄張貼宣導海報。'], [0, ''],
       [28, '聯絡電話：02-2345-6789　Email：office@example.com'], [28, 'Next meeting: December 1, 2026']
-    ];
+    ].map(([size, t]) => [size, LANG === 'en' && t ? tx(t) : t]); // in English an English page, which the default 只有英文 can read (not tx() in Chinese: the @ in the address would be cut as a key's note)
     await ensureFont(lines.map(l => l[1]).join(''), 28);
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(.006); ctx.translate(-W / 2, -H / 2);
     ctx.fillStyle = '#23262b'; ctx.textBaseline = 'alphabetic';
@@ -302,6 +307,7 @@ $('#ocr-sample').addEventListener('click', async e => {
     for (let p = 0; p < d.length; p += 4) { const n = (rnd() - .5) * 18; d[p] += n; d[p + 1] += n; d[p + 2] += n; }
     ctx.putImageData(img, 0, 0);
     const blob = await canvasBlob(cv, 'image/jpeg', .85); cv.width = cv.height = 0;
-    await loadOcr([await imagesToPdf([new File([blob], '範例掃描檔.jpg', { type: 'image/jpeg' })], '範例掃描檔.pdf')]);
+    const stem = tx('範例掃描檔');
+    await loadOcr([await imagesToPdf([new File([blob], stem + '.jpg', { type: 'image/jpeg' })], stem + '.pdf')]);
   });
 });

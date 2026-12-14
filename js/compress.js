@@ -13,9 +13,9 @@ const KEEP_LEVELS = { light: { px: 2400, q: .82 }, medium: { px: 1600, q: .68 },
 const BW_DPI = { light: 300, medium: 200, strong: 150 };
 /* settings tried for a size limit, best picture first */
 const TARGET_LADDER = {
-  keep: [[2400, .82], [2000, .76], [1600, .68], [1400, .6], [1100, .5], [900, .45], [700, .4], [500, .35]].map(([px, q]) => ({ px, q, label: `照片最長邊 ${px} px · JPEG ${Math.round(q * 100)}%` })),
+  keep: [[2400, .82], [2000, .76], [1600, .68], [1400, .6], [1100, .5], [900, .45], [700, .4], [500, .35]].map(([px, q]) => ({ px, q, label: tx('照片最長邊 {px} px · JPEG {q}%', { px, q: Math.round(q * 100) }) })),
   raster: [[200, .85], [150, .8], [130, .72], [110, .65], [96, .58], [85, .52], [72, .5], [60, .42], [50, .35]].map(([dpi, q]) => ({ dpi, q, label: `${dpi} dpi · JPEG ${Math.round(q * 100)}%` })),
-  bw: [300, 250, 200, 170, 150, 120, 100].map(dpi => ({ dpi, label: `黑白 ${dpi} dpi` }))
+  bw: [300, 250, 200, 170, 150, 120, 100].map(dpi => ({ dpi, label: tx('黑白 {dpi} dpi', { dpi }) }))
 };
 /* The limit in bytes (0 = none). 1 MB is counted as 1,000,000 bytes: upload forms differ, and this stays under both. */
 function compTarget() {
@@ -28,7 +28,7 @@ async function loadCompFile(files) {
   // The running job works through this list and reports on every file in it at the end.
   if (toolBusy($('#panel-compress'), '正在壓縮，請等完成再加入檔案')) return;
   for (const f of files) {
-    if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 檔`, 'err'); continue; }
+    if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 檔', { name: f.name }), 'err'); continue; }
     const got = await readPdf(f); if (!got) continue; // a password-protected file is unlocked here first
     // Only the file itself is kept (on disk for a picked file); its bytes are read again when compressing.
     const size = got.bytes.length, src = keepFile(f, got);
@@ -57,21 +57,21 @@ function renderCompList() {
     let after = '';
     if (it.out) {
       const o = it.out;
-      after = o.under ? ' → 已經在上限以內，保留原檔'
-        : o.kept ? ' → 沒有變小，保留原檔'
-        : ` → ${fmtSize(o.size)}（−${Math.round((1 - o.size / it.size) * 100)}%）`;
+      after = o.under ? ' → ' + tx('已經在上限以內，保留原檔')
+        : o.kept ? ' → ' + tx('沒有變小，保留原檔')
+        : ` → ${fmtSize(o.size)}` + tx('（−{pct}%）', { pct: Math.round((1 - o.size / it.size) * 100) });
       if (o.label && !o.kept) after += ` · ${o.label}`;
-      if (o.fit === false) after += ' · <span class="over">超過上限</span>';
+      if (o.fit === false) after += ` · <span class="over">${tx('超過上限')}</span>`;
     }
     li.innerHTML = `<span class="doc-ico-sm" aria-hidden="true"></span>
-      <div class="file-main"><div class="file-name"></div><div class="file-meta">${it.pages} 頁 · ${fmtSize(it.size)} · ${it.paper}${after}</div></div>
-      <div class="row-btns"><button class="icon-btn danger" data-act="remove" aria-label="移除">${ICON.x}</button></div>`;
+      <div class="file-main"><div class="file-name"></div><div class="file-meta">${tx('{n} 頁 · {size}', { n: it.pages, size: fmtSize(it.size) })} · ${it.paper}${after}</div></div>
+      <div class="row-btns"><button class="icon-btn danger" data-act="remove" aria-label="${tx('移除')}">${ICON.x}</button></div>`;
     li.querySelector('.file-name').textContent = it.name;
     list.append(li);
   }
   const total = comp.items.reduce((s, x) => s + x.size, 0);
-  $('#comp-hint').textContent = n > 1 ? `${n} 份 · 共 ${fmtSize(total)}，會用同樣的設定依序壓縮` : '壓縮在你的裝置上進行，頁數多時需要一點時間。';
-  setJobButton($('#comp-go'), { text: n > 1 ? `壓縮 ${n} 份` : '開始壓縮' });
+  $('#comp-hint').textContent = n > 1 ? tx('{n} 份 · 共 {size}，會用同樣的設定依序壓縮', { n, size: fmtSize(total) }) : tx('壓縮在你的裝置上進行，頁數多時需要一點時間。');
+  setJobButton($('#comp-go'), { text: n > 1 ? tx('壓縮 {n} 份', { n }) : tx('開始壓縮') });
 }
 $('#comp-list').addEventListener('click', e => {
   const b = e.target.closest('[data-act="remove"]'); if (!b || toolBusy($('#panel-compress'), '正在壓縮，請等完成再移除檔案')) return;
@@ -81,9 +81,9 @@ $('#comp-list').addEventListener('click', e => {
 bindInput($('#comp-input'), loadCompFile);
 bindInput($('#comp-input-more'), loadCompFile);
 acceptFiles($('#panel-compress'), $('#comp-drop'), loadCompFile);
-registerTarget('pdf', 'compress', '壓縮', loadCompFile);
+registerTarget('pdf', 'compress', tx('壓縮'), loadCompFile);
 $('#comp-sample').addEventListener('click', async e => {
-  await busy(e.currentTarget, '產生範例…', async () => loadCompFile([pdfFile(await makePhotoSample(), 'site-survey-photos.pdf')]));
+  await busy(e.currentTarget, tx('產生範例…'), async () => loadCompFile([pdfFile(await makePhotoSample(), 'site-survey-photos.pdf')]));
 });
 const levelVal = () => document.querySelector('input[name="level"]:checked').value;
 function setCompMode(m) {
@@ -100,12 +100,12 @@ function updateCompSpecs() {
   $('#comp-target-custom-wrap').hidden = $('#comp-target').value !== 'custom';
   document.querySelector('#panel-compress .levels').classList.toggle('is-off', !!target);
   $('#comp-target-note').hidden = !target;
-  $('#comp-target-note').textContent = target ? `會自動試壓幾次，找出不超過 ${fmtLimit(target)}、畫質最好的設定（上面的強度不使用）；比一般壓縮多花幾倍時間。` : '';
+  $('#comp-target-note').textContent = target ? tx('會自動試壓幾次，找出不超過 {limit}、畫質最好的設定（上面的強度不使用）；比一般壓縮多花幾倍時間。', { limit: fmtLimit(target) }) : '';
   document.querySelectorAll('#panel-compress .spec').forEach(s => { s.textContent = s.dataset[bw ? 'bw' : comp.mode === 'keep' ? 'keep' : 'raster']; });
   $('#comp-note').textContent = comp.mode === 'keep'
-    ? '文字、表格和向量圖完全不動，仍可選取和搜尋；只把裡面的照片縮小、重新壓縮。照片多的檔案效果最好。'
-    : bw ? '每一頁轉成只有黑與白兩色的圖片，最適合文字掃描檔，通常每頁只要幾十 KB；照片和灰色底紋會變成黑白點，文字無法選取或搜尋。'
-      : '每一頁都會轉成圖片再壓縮，完成後文字無法選取或搜尋。適合掃描檔，或「保留文字」壓不下來的檔案。';
+    ? tx('文字、表格和向量圖完全不動，仍可選取和搜尋；只把裡面的照片縮小、重新壓縮。照片多的檔案效果最好。')
+    : bw ? tx('每一頁轉成只有黑與白兩色的圖片，最適合文字掃描檔，通常每頁只要幾十 KB；照片和灰色底紋會變成黑白點，文字無法選取或搜尋。')
+      : tx('每一頁都會轉成圖片再壓縮，完成後文字無法選取或搜尋。適合掃描檔，或「保留文字」壓不下來的檔案。');
 }
 $('#comp-m-keep').addEventListener('click', () => setCompMode('keep'));
 $('#comp-m-raster').addEventListener('click', () => setCompMode('raster'));
@@ -117,11 +117,12 @@ $('#comp-target').addEventListener('change', () => {
 });
 $('#comp-target-custom').addEventListener('input', () => { updateCompSpecs(); compSettingsChanged(); });
 
-function progress(i, n, unit = '頁') {
-  const f = comp.file, pre = (f.n > 1 ? `第 ${f.i + 1} / ${f.n} 份 · ` : '') + (comp.attempt ? `第 ${comp.attempt} 次試壓 · ` : '');
+function progress(i, n, photos = false) {
+  const f = comp.file, pre = (f.n > 1 ? tx('第 {i} / {n} 份', { i: f.i + 1, n: f.n }) + ' · ' : '') + (comp.attempt ? tx('第 {n} 次試壓', { n: comp.attempt }) + ' · ' : '');
   $('#comp-progress').hidden = false;
   $('#comp-bar').style.width = ((f.i + (n ? Math.min(i, n) / n : 1)) / Math.max(1, f.n) * 100) + '%';
-  $('#comp-plabel').textContent = pre + (i < n ? `處理第 ${i + 1} / ${n} ${unit}` : (n ? `完成 ${n} ${unit}` : '完成'));
+  $('#comp-plabel').textContent = pre + (i < n ? tx(photos ? '處理第 {i} / {n} 張照片' : '處理第 {i} / {n} 頁', { i: i + 1, n })
+    : n ? tx(photos ? '完成 {n} 張照片' : '完成 {n} 頁', { n }) : tx('完成'));
 }
 /* The canvas drawn over itself through a grayscale filter: the browser does it where the picture lives (often the
    graphics card), where reading the pixels out to turn them one by one took a copy of the whole picture and a loop. */
@@ -454,14 +455,14 @@ async function compressKeepText(bytes, lv, gray, check, signal) {
   }
   let changed = 0, done = 0;
   const apply = (c, out) => {
-    done++; progress(done, cands.length, '張照片');
+    done++; progress(done, cands.length, true);
     if (!out || out.bytes.length > c.obj.contents.length * .9) return; // not worth it
     const ns = ctx.stream(out.bytes, { Type: 'XObject', Subtype: 'Image', Width: out.w, Height: out.h, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Filter: 'DCTDecode' });
     for (const key of ['SMask', 'Intent', 'Interpolate', 'Metadata', 'OC']) { const v = c.obj.dict.get(N(key)); if (v) ns.dict.set(N(key), v); }
     ctx.assign(c.ref, ns);
     changed++;
   };
-  progress(0, cands.length, '張照片');
+  progress(0, cands.length, true);
   if (cands.length > 1 && workersCanDraw()) {
     // Feed photos to the idle workers; at most one photo per worker is in memory at a time.
     const pool = photoPool(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, cands.length)));
@@ -485,7 +486,7 @@ async function compressKeepText(bytes, lv, gray, check, signal) {
     for (const c of cands) { check(); apply(c, await reencodeOnPage(c.info, c.obj, lv, gray)); }
   }
   check();
-  progress(cands.length, cands.length, '張照片');
+  progress(cands.length, cands.length, true);
   return { bytes: await doc.save({ useObjectStreams: true }), changed, found: cands.length };
 }
 
@@ -510,7 +511,7 @@ async function compressToTarget(bytes, target, color, check, signal) {
   return { ...(best || smallest), fit: !!best };
 }
 
-$('#comp-go').addEventListener('click', e => runJob(e.currentTarget, '壓縮中…', async (check, signal) => {
+$('#comp-go').addEventListener('click', e => runJob(e.currentTarget, tx('壓縮中…'), async (check, signal) => {
   clearCompResults(); renderCompList();
   const lvKey = levelVal(), color = $('#comp-color').value, gray = color !== 'color', keep = comp.mode === 'keep';
   const target = compTarget();
@@ -530,7 +531,7 @@ $('#comp-go').addEventListener('click', e => runJob(e.currentTarget, '壓縮中�
         : await compressRaster(bytes, LEVELS[lvKey], gray, check);
       const kept = res.bytes.length >= it.size;
       // A lone result goes to the result bar as it is; results of a batch wait for the ZIP as Blobs, outside the page.
-      const out = kept ? it.src : single ? pdfFile(res.bytes, baseName(it.name) + '-壓縮.pdf') : new Blob([res.bytes], { type: 'application/pdf' });
+      const out = kept ? it.src : single ? pdfFile(res.bytes, baseName(it.name) + tx('-壓縮.pdf')) : new Blob([res.bytes], { type: 'application/pdf' });
       it.out = { src: out, size: kept ? it.size : res.bytes.length, kept, label: res.label };
       if (target) it.out.fit = it.out.size <= target;
       changed += res.changed || 0;
@@ -548,32 +549,32 @@ $('#comp-go').addEventListener('click', e => runJob(e.currentTarget, '壓縮中�
   const big = $('#comp-pct'), warn = $('#comp-warn');
   const keptN = comp.items.filter(x => x.out.kept && !x.out.under).length, overN = comp.items.filter(x => x.out.fit === false).length;
   big.textContent = after < before ? `−${pct}%` : '±0%'; big.classList.toggle('worse', after >= before);
-  $('#comp-pct-label').textContent = (after < before ? `省下 ${fmtSize(before - after)}` : '沒有變小') + (keep ? `，重新壓縮 ${changed} 張照片` : '');
+  $('#comp-pct-label').textContent = (after < before ? tx('省下 {size}', { size: fmtSize(before - after) }) : tx('沒有變小')) + (keep ? tx('，重新壓縮 {n} 張照片', { n: changed }) : '');
   warn.hidden = !overN && !keptN && !(keep && pct < 10 && !target);
   warn.textContent = overN
-    ? (multi ? `${overN} 份` : '這份檔案') + `壓到最小仍超過 ${fmtLimit(target)}。`
-      + (keep ? '改用「整頁轉成圖片」可以再小很多（文字會無法選取）。'
-        : color === 'color' ? '改用灰階或黑白會再小一些；或先用「拆分」分成幾份再上傳。'
-        : '可以先用「拆分」分成幾份再上傳。')
+    ? (multi ? tx('{n} 份壓到最小仍超過 {limit}。', { n: overN, limit: fmtLimit(target) }) : tx('這份檔案壓到最小仍超過 {limit}。', { limit: fmtLimit(target) }))
+      + (keep ? tx('改用「整頁轉成圖片」可以再小很多（文字會無法選取）。')
+        : color === 'color' ? tx('改用灰階或黑白會再小一些；或先用「拆分」分成幾份再上傳。')
+        : tx('可以先用「拆分」分成幾份再上傳。'))
     : keptN
-    ? (multi ? `${keptN} 份壓縮後沒有變小，下載時會保留原檔。` : '壓縮後沒有變小，下載的會是原檔。')
-      + (keep ? '如果是掃描檔，改用「整頁轉成圖片」會有明顯效果。' : '這類檔案主要是文字和向量圖形，改用「保留文字」或保留原檔即可。')
-    : '這份檔案的照片不多，縮減有限。如果是掃描檔，改用「整頁轉成圖片」會小很多。';
-  $('#comp-name-label').textContent = multi ? '壓縮檔名' : '檔名';
-  $('#comp-name').value = multi ? '壓縮後的 PDF.zip' : baseName(comp.items[0].name) + '-壓縮.pdf';
-  $('#comp-save').textContent = multi ? `下載全部 ${comp.items.length} 份（ZIP）` : '下載壓縮檔';
+    ? (multi ? tx('{n} 份壓縮後沒有變小，下載時會保留原檔。', { n: keptN }) : tx('壓縮後沒有變小，下載的會是原檔。'))
+      + (keep ? tx('如果是掃描檔，改用「整頁轉成圖片」會有明顯效果。') : tx('這類檔案主要是文字和向量圖形，改用「保留文字」或保留原檔即可。'))
+    : tx('這份檔案的照片不多，縮減有限。如果是掃描檔，改用「整頁轉成圖片」會小很多。');
+  $('#comp-name-label').textContent = multi ? tx('壓縮檔名') : tx('檔名');
+  $('#comp-name').value = multi ? tx('壓縮後的 PDF.zip') : baseName(comp.items[0].name) + tx('-壓縮.pdf');
+  $('#comp-save').textContent = multi ? tx('下載全部 {n} 份（ZIP）', { n: comp.items.length }) : tx('下載壓縮檔');
   $('#comp-result').hidden = false;
   if (!multi && !comp.items[0].out.kept) {
     const f = comp.items[0].out.src; f.name = ensurePdf($('#comp-name').value);
     await deliver(f, 'pdf', 'compress');
   }
 }).catch(failToast('壓縮失敗')));
-$('#comp-save').addEventListener('click', e => busy(e.currentTarget, '準備中…', async () => {
+$('#comp-save').addEventListener('click', e => busy(e.currentTarget, tx('準備中…'), async () => {
   const done = comp.items.filter(x => x.out); if (!done.length) return;
   if (done.length === 1) { await saveFile(ensurePdf($('#comp-name').value), done[0].out.src); return; }
   const zip = zipWriter();
-  for (const it of done) await zip.add(baseName(it.name) + '-壓縮.pdf', it.out.src instanceof Blob ? it.out.src : (await fileBytes(it.out.src)).bytes);
-  let name = ($('#comp-name').value || '壓縮後的 PDF').trim(); if (!/\.zip$/i.test(name)) name += '.zip';
+  for (const it of done) await zip.add(baseName(it.name) + tx('-壓縮.pdf'), it.out.src instanceof Blob ? it.out.src : (await fileBytes(it.out.src)).bytes);
+  let name = ($('#comp-name').value || tx('壓縮後的 PDF')).trim(); if (!/\.zip$/i.test(name)) name += '.zip';
   await saveFile(name, zip.blob());
 }).catch(failToast('下載失敗')));
 setCompMode('keep');

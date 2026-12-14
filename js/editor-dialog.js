@@ -34,7 +34,7 @@ setTool('highlight');
 async function openTextEditor(p, mode) {
   te.page = p; te.sel = null; te.R = (p.baseRot + p.rot) % 360;
   setTeMode(mode || te.mode);
-  $('#te-title').textContent = `第 ${edit.pages.indexOf(p) + 1} 頁`;
+  $('#te-title').textContent = tx('第 {i} 頁', { i: edit.pages.indexOf(p) + 1 });
   overlay.innerHTML = '';
   if (!dlg.open) { te.snap = snapEdit(); te.sig0 = annotSig(); dlg.showModal(); }
   syncFields();
@@ -114,7 +114,7 @@ function renderAnnots() {
       d.textContent = a.text;
       Object.assign(d.style, { fontSize: a.size * s + 'px', color: a.color, paddingLeft: s + 'px' });
     }
-    if (a === te.sel && a.type !== 'text') { const h = document.createElement('span'); h.className = 'annot-handle'; h.title = '拖曳縮放'; d.append(h); }
+    if (a === te.sel && a.type !== 'text') { const h = document.createElement('span'); h.className = 'annot-handle'; h.title = tx('拖曳縮放'); d.append(h); }
     overlay.append(d);
   }
   $('#te-del').disabled = !te.sel;
@@ -163,7 +163,7 @@ function startDraw(e) {
     let a = null;
     if (tool === 'highlight' || tool === 'rect') {
       const [x0, y0, x1, y1] = box();
-      if (x1 - x0 < 4 || y1 - y0 < 4) { if (pts.length < 2) toast('在頁面上按住拖曳，框出範圍'); return; }
+      if (x1 - x0 < 4 || y1 - y0 < 4) { if (pts.length < 2) toast(tx('在頁面上按住拖曳，框出範圍')); return; }
       a = { type: 'shape', kind: tool, color, lw, wPt: x1 - x0, hPt: y1 - y0 };
       a.id = uid(); setTopLeft(a, x0, y0);
     } else {
@@ -190,7 +190,7 @@ overlay.addEventListener('pointerdown', async e => {
     const [x, y] = localPt(e);
     if (te.mode === 'sig') {
       const sg = sigs.list[sigs.sel];
-      if (!sg) { toast('先在右側選一個簽名，或新增一個'); return; }
+      if (!sg) { toast(tx('先在右側選一個簽名，或新增一個')); return; }
       const w = Math.min(160, (te.page.view[2] - te.page.view[0]) * .4);
       const a = { id: uid(), type: 'img', src: sg.src, wPt: w, hPt: w * sg.h / sg.w };
       setTopLeft(a, x - a.wPt / 2, y - a.hPt / 2);
@@ -198,7 +198,7 @@ overlay.addEventListener('pointerdown', async e => {
       return;
     }
     const text = $('#te-text').value;
-    if (!text.trim()) { toast('先在右側輸入要放的文字'); return; }
+    if (!text.trim()) { toast(tx('先在右側輸入要放的文字')); return; }
     const a = { id: uid(), type: 'text', text, size: Math.max(6, Math.min(144, +$('#te-size').value || 18)), color: $('#te-color').value };
     await ensureFont(text, a.size);
     measureAnnot(a);
@@ -288,12 +288,12 @@ $('#te-apply-go').addEventListener('click', () => {
   if (mode === 'custom') {
     const r = parseRanges($('#te-apply-pages').value, n);
     if (r.error) { toast(r.error, 'err'); return; }
-    if (!r.ranges.length) { toast('請輸入要套用的頁碼'); return; }
+    if (!r.ranges.length) { toast(tx('請輸入要套用的頁碼')); return; }
     const set = new Set(); r.ranges.forEach(([x, y]) => { for (let i = x; i <= y; i++) set.add(i - 1); });
     targets = [...set];
   } else targets = edit.pages.map((_, i) => i).filter(i => mode === 'all' || (mode === 'odd' ? i % 2 === 0 : i % 2 === 1));
   targets = targets.filter(i => i !== cur);
-  if (!targets.length) { toast('沒有其他符合的頁面'); return; }
+  if (!targets.length) { toast(tx('沒有其他符合的頁面')); return; }
   uprightKeepAnchor(a);
   const [l, t] = annotTopLeft(a), [dw, dh] = dispSize(te.page.view, te.R);
   const right = l + a.wPt / 2 > dw / 2, bottom = t + a.hPt / 2 > dh / 2;
@@ -312,7 +312,7 @@ $('#te-apply-go').addEventListener('click', () => {
     p.annots = p.annots.filter(x => (x.from || x.id) !== root);
     p.annots.push(c); done++;
   }
-  toast(`已套用到 ${done} 頁` + (skipped ? `，${skipped} 頁還在載入所以略過` : ''));
+  toast(tx('已套用到 {n} 頁', { n: done }) + (skipped ? tx('，{n} 頁還在載入所以略過', { n: skipped }) : ''));
 });
 
 /* ---------- today's date, next to a signature ---------- */
@@ -323,17 +323,25 @@ function todayText(fmt) {
     case 'zh': return `${y}年${m}月${day}日`;
     case 'roc': return `民國${y - 1911}年${m}月${day}日`;
     case 'rocs': return `${y - 1911}/${p2(m)}/${p2(day)}`;
+    case 'en': return `${day} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`;
     default: return `${y}/${p2(m)}/${p2(day)}`;
   }
 }
-document.querySelectorAll('#te-datefmt option').forEach(o => { o.textContent = todayText(o.value); }); // show the real date in each format
+// The English interface also offers (and starts with) a date in English; the Chinese formats stay, labelled for an
+// English reader (in Chinese the label is just the date).
+if (LANG === 'en') $('#te-datefmt').prepend(new Option('', 'en', true, true));
+const DATEFMT_NOTE = { zh: '{date}@日期格式：中文', roc: '{date}@日期格式：民國', rocs: '{date}@日期格式：民國' };
+document.querySelectorAll('#te-datefmt option').forEach(o => { // show the real date in each format
+  const d = todayText(o.value);
+  o.textContent = DATEFMT_NOTE[o.value] ? tx(DATEFMT_NOTE[o.value], { date: d }) : d;
+});
 try { const f = localStorage.getItem('papertray.datefmt'); if (f && $(`#te-datefmt option[value="${f}"]`)) $('#te-datefmt').value = f; } catch (e) {}
 $('#te-datefmt').addEventListener('change', () => { try { localStorage.setItem('papertray.datefmt', $('#te-datefmt').value); } catch (e) {} });
 $('#te-text-date').addEventListener('click', () => { $('#te-text').value = todayText($('#te-datefmt').value); updateSel(); });
 $('#te-date').addEventListener('click', async () => {
   const text = todayText($('#te-datefmt').value), sig = te.sel && te.sel.type === 'img' ? te.sel : null;
   if (!sig) { // no signature picked: hand over to the text tool, the next click on the page places the date
-    $('#te-text').value = text; setTeMode('text'); toast('點頁面上要放日期的位置'); return;
+    $('#te-text').value = text; setTeMode('text'); toast(tx('點頁面上要放日期的位置')); return;
   }
   uprightKeepAnchor(sig);
   const [l, t] = annotTopLeft(sig), [dw] = dispSize(te.page.view, te.R);

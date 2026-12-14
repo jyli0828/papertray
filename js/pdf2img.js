@@ -46,11 +46,11 @@ function renderP2iCard(p, card) {
   card.classList.toggle('is-selected', p.selected);
   card.innerHTML = `
     <div class="thumb">${p.thumb ? '<img alt="" draggable="false">' : '<span class="thumb-loading"></span>'}
-      <label class="sel"><input type="checkbox" data-act="sel" ${p.selected ? 'checked' : ''} aria-label="選取第 ${p.index + 1} 頁"></label>
+      <label class="sel"><input type="checkbox" data-act="sel" ${p.selected ? 'checked' : ''} aria-label="${tx('選取第 {n} 頁', { n: p.index + 1 })}"></label>
     </div>
     <div class="meta">
       <span class="mid"><span class="pno">${p.index + 1}</span><span class="psize">${p.w ? paperName(p.w, p.h) : ''}</span></span>
-      <button class="icon-btn mini" data-act="one" title="只下載這一頁" aria-label="只下載第 ${p.index + 1} 頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
+      <button class="icon-btn mini" data-act="one" title="${tx('只下載這一頁')}" aria-label="${tx('只下載第 {n} 頁', { n: p.index + 1 })}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
     </div>`;
   fillPageThumb(card, p, p2i, '#p2i-grid');
 }
@@ -61,16 +61,16 @@ function p2iOpts() {
 function updateP2iSummary() {
   const sel = p2i.pages.filter(p => p.selected);
   const n = p2i.pages.length, { fmt, dpi } = p2iOpts();
-  $('#p2i-stat').textContent = `${n} 頁 · 已選 ${sel.length}`;
-  $('#p2i-selall').textContent = sel.length === n ? '取消全選' : '全選';
+  $('#p2i-stat').textContent = tx('{n} 頁 · 已選 {k}', { n, k: sel.length });
+  $('#p2i-selall').textContent = sel.length === n ? tx('取消全選') : tx('全選');
   const first = sel.find(p => p.w), txt = fmt === 'txt';
-  const px = first ? ` · 每張約 ${Math.round(first.w * dpi / 72)} × ${Math.round(first.h * dpi / 72)} px` : '';
-  $('#p2i-summary').textContent = !sel.length ? '請至少選一頁' : txt ? `${sel.length} 頁的文字 → 1 個 TXT` : `${sel.length} 張 ${fmt.toUpperCase()}${px}`;
+  const px = first ? tx(' · 每張約 {w} × {h} px', { w: Math.round(first.w * dpi / 72), h: Math.round(first.h * dpi / 72) }) : '';
+  $('#p2i-summary').textContent = !sel.length ? tx('請至少選一頁') : txt ? tx('{n} 頁的文字 → 1 個 TXT', { n: sel.length }) : tx('{n} 張 {fmt}', { n: sel.length, fmt: fmt.toUpperCase() }) + px;
   const go = $('#p2i-go');
-  setJobButton(go, { disabled: !sel.length, text: txt ? '抽出文字' : sel.length > 1 ? `轉成 ${sel.length} 張圖片` : '轉成圖片' });
+  setJobButton(go, { disabled: !sel.length, text: txt ? tx('抽出文字') : sel.length > 1 ? tx('轉成 {n} 張圖片', { n: sel.length }) : tx('轉成圖片') });
   $('#p2i-dpi-wrap').hidden = $('#p2i-q-wrap').hidden = txt; $('#p2i-ocr-wrap').hidden = !txt;
   $('#p2i-q-wrap').style.opacity = fmt === 'png' ? .45 : 1; $('#p2i-q').disabled = fmt === 'png';
-  document.querySelectorAll('#p2i-grid [data-act="one"]').forEach(b => { b.title = txt ? '只抽出這一頁的文字' : '只下載這一頁'; });
+  document.querySelectorAll('#p2i-grid [data-act="one"]').forEach(b => { b.title = txt ? tx('只抽出這一頁的文字') : tx('只下載這一頁'); });
 }
 ['#p2i-fmt', '#p2i-dpi', '#p2i-q'].forEach(s => $(s).addEventListener('change', updateP2iSummary));
 /* A page drawn for saving: { cv, pg, px }; give it back with dropP2iPage(). */
@@ -118,17 +118,17 @@ async function pageText(index, onOcr) {
   if (t || !onOcr) { pg.cleanup(); return { text: t }; }
   return { text: tidyOcr((await ocrPage(pg, normRot(pg.rotate), { onProgress: onOcr })).text), ocr: true };
 }
-const NO_TEXT = '（這一頁沒有文字，可能是掃描的圖片）';
+const NO_TEXT = tx('（這一頁沒有文字，可能是掃描的圖片）');
 const p2iFileName = (index, o) => `${baseName(p2i.name)}-${String(index + 1).padStart(String(p2i.pages.length).length, '0')}.${o.fmt}`;
 function p2iProgress(i, n) {
   $('#p2i-progress').hidden = false;
   $('#p2i-bar').style.width = (i / n * 100) + '%';
-  $('#p2i-plabel').textContent = i < n ? `轉換第 ${i + 1} / ${n} 張` : `完成 ${n} 張`;
+  $('#p2i-plabel').textContent = i < n ? tx('轉換第 {i} / {n} 張', { i: i + 1, n }) : tx('完成 {n} 張', { n });
 }
 async function exportP2i(pages, btn) {
   const o = p2iOpts();
   const mini = btn.classList.contains('mini');
-  await (mini ? busy(btn, '', () => go(() => {})) : runJob(btn, '轉換中…', go)).catch(failToast('轉換失敗'));
+  await (mini ? busy(btn, '', () => go(() => {})) : runJob(btn, tx('轉換中…'), go)).catch(failToast('轉換失敗'));
   async function go(check) {
     if (o.fmt === 'txt') return goText(check);
     if (pages.length === 1) {
@@ -158,20 +158,20 @@ async function exportP2i(pages, btn) {
       check();
       p2iProgress(i, pages.length);
       const r = await pageText(pages[i].index, useOcr ? msg => {
-        $('#p2i-plabel').textContent = `第 ${i + 1} / ${pages.length} 頁是掃描的圖片 · ${ocrProgressText(msg)}`;
+        $('#p2i-plabel').textContent = tx('第 {i} / {n} 頁是掃描的圖片', { i: i + 1, n: pages.length }) + ' · ' + ocrProgressText(msg);
       } : null);
       const t = r.text;
       if (!t) empty++; else if (r.ocr) ocred++;
-      parts.push(pages.length > 1 ? `──── 第 ${pages[i].index + 1} 頁 ────\n\n${t || (useOcr ? '（這一頁辨識不出文字）' : NO_TEXT)}` : t);
+      parts.push(pages.length > 1 ? `${tx('──── 第 {n} 頁 ────', { n: pages[i].index + 1 })}\n\n${t || (useOcr ? tx('（這一頁辨識不出文字）') : NO_TEXT)}` : t);
     }
     p2iProgress(pages.length, pages.length);
     if (empty === pages.length) {
-      toast(useOcr ? '辨識不出任何文字。圖片太模糊、太暗或字太小時會這樣。'
-        : pages.length > 1 ? '這些頁面都沒有文字，可能是掃描檔（圖片）。勾選「用 OCR 辨識」再試一次。' : '這一頁沒有文字，可能是掃描的圖片。勾選「用 OCR 辨識」再試一次。', 'err');
+      toast(useOcr ? tx('辨識不出任何文字。圖片太模糊、太暗或字太小時會這樣。')
+        : pages.length > 1 ? tx('這些頁面都沒有文字，可能是掃描檔（圖片）。勾選「用 OCR 辨識」再試一次。') : tx('這一頁沒有文字，可能是掃描的圖片。勾選「用 OCR 辨識」再試一次。'), 'err');
       return;
     }
-    if (empty) toast(useOcr ? `有 ${empty} 頁辨識不出文字，其他頁已抽出` : `有 ${empty} 頁沒有文字（可能是掃描的圖片），其他頁已抽出`);
-    else if (ocred) toast(`其中 ${ocred} 頁是用 OCR 辨識的，可能有錯字，請核對`);
+    if (empty) toast(useOcr ? tx('有 {n} 頁辨識不出文字，其他頁已抽出', { n: empty }) : tx('有 {n} 頁沒有文字（可能是掃描的圖片），其他頁已抽出', { n: empty }));
+    else if (ocred) toast(tx('其中 {n} 頁是用 OCR 辨識的，可能有錯字，請核對', { n: ocred }));
     const name = pages.length === 1 && mini ? p2iFileName(pages[0].index, o) : `${baseName(p2i.name)}.txt`;
     const file = new File(['\ufeff' + parts.join('\n\n\n')], name, { type: 'text/plain;charset=utf-8' }); // BOM: older Notepad and Excel read it as UTF-8
     if (mini) { await saveFile(name, file); offerNext(file, 'text', 'pdf2img'); }
@@ -200,7 +200,7 @@ $('#p2i-selall').addEventListener('click', () => {
 });
 $('#p2i-go').addEventListener('click', e => exportP2i(p2i.pages.filter(p => p.selected), e.currentTarget));
 bindInput($('#p2i-input'), loadP2i);
-registerTarget('pdf', 'pdf2img', '轉成圖片／文字', loadP2i);
+registerTarget('pdf', 'pdf2img', tx('轉成圖片／文字'), loadP2i);
 acceptFiles($('#panel-pdf2img'), $('#p2i-drop'), loadP2i);
 $('#p2i-change').addEventListener('click', () => $('#p2i-input').click());
 onSample($('#p2i-sample'), async () => {

@@ -109,7 +109,8 @@ async function runCase(cdp, base, tc) {
       const hosts = tc.stallFonts === 'files' ? ['fonts.gstatic.com'] : ['fonts.googleapis.com', 'fonts.gstatic.com'];
       await s('Fetch.enable', { patterns: hosts.map(h => ({ urlPattern: `*://${h}/*` })) });
     }
-    await s('Page.navigate', { url: base + (tc.hash ? '#' + tc.hash : '') });
+    // In Chinese unless the case says otherwise: with no ?lang= the page follows the browser's language (js/i18n.js).
+    await s('Page.navigate', { url: base + '?lang=' + (tc.lang || 'zh') + (tc.hash ? '#' + tc.hash : '') });
     const evaluate = async (expression, ms) => {
       const r = await withTimeout(s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), ms, tc.name);
       if (r.exceptionDetails) {

@@ -189,7 +189,7 @@ function scanRender(bmp, quadN, mode, rot, maxLong) {
 async function openScan(it, done) {
   const token = ++sc.token;
   const src = it.scan ? it.scan.src : it.file;
-  let bmp; try { bmp = await createImageBitmap(src); } catch (e) { toast('這張圖片無法讀取', 'err'); return; }
+  let bmp; try { bmp = await createImageBitmap(src); } catch (e) { toast(tx('這張圖片無法讀取'), 'err'); return; }
   if (token !== sc.token) { bmp.close && bmp.close(); return; }
   if (sc.bmp && sc.bmp.close) sc.bmp.close();
   Object.assign(sc, { it, bmp, view: 'edit', rot: it.scan ? it.scan.rot : 0, done: done || renderImgs });
@@ -201,8 +201,8 @@ async function openScan(it, done) {
 }
 function setScView(v) {
   sc.view = v;
-  $('#sc-preview').textContent = v === 'edit' ? '預覽結果' : '調整四個角';
-  $('#sc-hint').textContent = v === 'edit' ? '拖曳四個圓點，對準文件的四個角。' : '這是套用後的樣子。滿意就按「套用」。';
+  $('#sc-preview').textContent = v === 'edit' ? tx('預覽結果') : tx('調整四個角');
+  $('#sc-hint').textContent = v === 'edit' ? tx('拖曳四個圓點，對準文件的四個角。') : tx('這是套用後的樣子。滿意就按「套用」。');
   scSvg.style.display = v === 'edit' ? '' : 'none';
   drawScan();
 }
@@ -255,7 +255,7 @@ scSvg.addEventListener('pointerdown', e => {
 });
 $('#sc-auto').addEventListener('click', () => {
   const q = detectQuad(sc.bmp);
-  if (!q) { toast('找不到明顯的紙張邊緣，請手動拖曳四個角'); return; }
+  if (!q) { toast(tx('找不到明顯的紙張邊緣，請手動拖曳四個角')); return; }
   sc.quad = q; setScView('edit');
 });
 $('#sc-full').addEventListener('click', () => { sc.quad = FULL_QUAD(); setScView('edit'); });
@@ -283,9 +283,9 @@ $('#sc-reset').addEventListener('click', async () => {
   const bmp = await createImageBitmap(src);
   try { await replaceImgItem(it, src, bmp, directKind(await src.arrayBuffer()), it.thumbPx); }
   finally { bmp.close && bmp.close(); }
-  const done = sc.done; closeScan(); done(); toast('已還原成原圖');
+  const done = sc.done; closeScan(); done(); toast(tx('已還原成原圖'));
 });
-$('#sc-apply').addEventListener('click', e => busy(e.currentTarget, '處理中…', async () => {
+$('#sc-apply').addEventListener('click', e => busy(e.currentTarget, tx('處理中…'), async () => {
   const it = sc.it; if (!it) return;
   await new Promise(r => setTimeout(r, 30)); // let the spinner show before the heavy work
   const mode = $('#sc-filter').value;
@@ -296,6 +296,6 @@ $('#sc-apply').addEventListener('click', e => busy(e.currentTarget, '處理中�
   const file = new File([blob], stemName(src.name) + (png ? '.png' : '.jpg'), { type: png ? 'image/png' : 'image/jpeg' });
   await replaceImgItem(it, file, out, png ? 'png' : 'jpg', it.thumbPx); out.width = out.height = 0;
   it.scan = { src, quad: sc.quad.map(p => p.slice()), mode, rot: sc.rot };
-  const done = sc.done; closeScan(); done(); toast('已校正');
+  const done = sc.done; closeScan(); done(); toast(tx('已校正'));
 }).catch(failToast('校正失敗')));
 window.addEventListener('resize', () => { if (scDlg.open) drawScan(); });

@@ -6,9 +6,9 @@ const uctx = umImg.getContext('2d', { willReadFrequently: true });
 const mctxU = umMask.getContext('2d', { willReadFrequently: true });
 async function loadUm(files) {
   const [f] = await prepImages(files.slice(0, 1)); if (!f) return;
-  if (!isImage(f)) { toast(`「${f.name}」不是支援的圖片格式`, 'err'); return; }
+  if (!isImage(f)) { toast(tx('「{name}」不是支援的圖片格式', { name: f.name }), 'err'); return; }
   let bmp;
-  try { bmp = await createImageBitmap(f); } catch (e) { toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err'); return; }
+  try { bmp = await createImageBitmap(f); } catch (e) { toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err'); return; }
   let w = bmp.width, h = bmp.height;
   const ow = w, oh = h;
   const maxPx = 24e6; if (w * h > maxPx) { const s = Math.sqrt(maxPx / (w * h)); w = Math.round(w * s); h = Math.round(h * s); }
@@ -23,8 +23,8 @@ async function loadUm(files) {
   uctx.drawImage(bmp, 0, 0, w, h);
   bmp.close && bmp.close();
   mctxU.clearRect(0, 0, umMask.width, umMask.height);
-  $('#um-name').value = stemName(f.name) + '-去浮水印.' + (um.mime === 'image/jpeg' ? 'jpg' : 'png');
-  $('#um-meta').textContent = w === ow ? `${w} × ${h} px` : `${w} × ${h} px（原圖 ${ow} × ${oh}，已縮小以便處理）`;
+  $('#um-name').value = tx('{name}-去浮水印.{ext}', { name: stemName(f.name), ext: um.mime === 'image/jpeg' ? 'jpg' : 'png' });
+  $('#um-meta').textContent = w === ow ? `${w} × ${h} px` : tx('{w} × {h} px（原圖 {ow} × {oh}，已縮小以便處理）', { w, h, ow, oh });
   $('#um-empty').hidden = true; $('#um-work').hidden = false;
   um.zoom = 1; updateUmButtons(); fitUm();
 }
@@ -175,7 +175,7 @@ async function removeMarked(signal) {
   const md = mctxU.getImageData(0, 0, MW, MH).data;
   let mx0 = MW, my0 = MH, mx1 = -1, my1 = -1;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (md[(y * MW + x) * 4 + 3] > 24) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
-  if (mx1 < 0) { toast('先用筆刷塗抹要去除的區域'); return false; }
+  if (mx1 < 0) { toast(tx('先用筆刷塗抹要去除的區域')); return false; }
   const x0 = Math.max(0, Math.floor(mx0 / ms)), y0 = Math.max(0, Math.floor(my0 / ms));
   const x1 = Math.min(W - 1, Math.ceil((mx1 + 1) / ms)), y1 = Math.min(H - 1, Math.ceil((my1 + 1) / ms));
   // Around the marked area, where the fill copies from: 0.75 of its longer side, at most 400 px. Measured on a 12 MP
@@ -203,8 +203,8 @@ async function removeMarked(signal) {
   updateUmButtons();
   return true;
 }
-$('#um-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…', async (check, signal) => {
-  if (await removeMarked(signal)) toast('已移除，不滿意可以按「復原」');
+$('#um-go').addEventListener('click', e => runJob(e.currentTarget, tx('處理中…'), async (check, signal) => {
+  if (await removeMarked(signal)) toast(tx('已移除，不滿意可以按「復原」'));
 }).catch(failToast('處理失敗')));
 $('#um-undo').addEventListener('click', () => {
   // The removal under way read its pixels before this; finishing, it would paint the undone change back.
@@ -227,9 +227,9 @@ $('#um-compare').addEventListener('pointerdown', () => showOrig(true));
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('#um-compare').addEventListener(ev, () => showOrig(false)));
 $('#um-compare').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') showOrig(true); });
 $('#um-compare').addEventListener('keyup', () => showOrig(false));
-$('#um-save').addEventListener('click', e => busy(e.currentTarget, '準備中…', async () => {
+$('#um-save').addEventListener('click', e => busy(e.currentTarget, tx('準備中…'), async () => {
   const blob = await canvasBlob(umImg, um.mime, .93);
-  if (!blob) throw new Error('圖片太大，瀏覽器無法輸出');
+  if (!blob) throw new Error(tx('圖片太大，瀏覽器無法輸出'));
   let name = ($('#um-name').value || 'image').trim();
   const ext = um.mime === 'image/jpeg' ? 'jpg' : 'png';
   if (!new RegExp('\\.' + ext + '$', 'i').test(name)) name = name.replace(/\.(jpe?g|png|webp|bmp|gif)$/i, '') + '.' + ext;
@@ -237,7 +237,7 @@ $('#um-save').addEventListener('click', e => busy(e.currentTarget, '準備中…
   offerNext(new File([blob], name, { type: um.mime }), 'image', 'unmark');
 }).catch(failToast('下載失敗')));
 bindInput($('#um-input'), loadUm);
-registerTarget('image', 'unmark', '去浮水印', loadUm);
+registerTarget('image', 'unmark', tx('去浮水印'), loadUm);
 acceptFiles($('#panel-unmark'), $('#um-drop'), loadUm);
 $('#um-change').addEventListener('click', () => $('#um-input').click());
 onSample($('#um-sample'), async () => {

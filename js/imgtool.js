@@ -7,8 +7,8 @@ async function addImgTool(files) {
   const pics = await mapLimit(files, LIST_DECODES, f => isImage(f) ? listPicture(f) : null); // see img2pdf.js
   files.forEach((f, i) => {
     const { value: p, error } = pics[i];
-    if (error) toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err');
-    else if (!p) toast(`「${f.name}」不是支援的圖片格式`, 'err');
+    if (error) toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err');
+    else if (!p) toast(tx('「{name}」不是支援的圖片格式', { name: f.name }), 'err');
     else itool.items.push({ id: uid(), name: f.name, file: f, size: f.size, w: p.w, h: p.h, url: p.url, out: null });
   });
   renderImgTool();
@@ -35,21 +35,23 @@ function renderImgTool() {
   itool.items.forEach(it => {
     const li = document.createElement('li'); li.className = 'file-row'; li.dataset.id = it.id;
     const [tw, th] = itTargetSize(it);
-    const after = it.out ? ` → ${it.out.w} × ${it.out.h} · ${fmtSize(it.out.size)}（${it.out.size < it.size ? '−' + Math.round((1 - it.out.size / it.size) * 100) + '%' : '沒有變小'}）`
+    const after = it.out ? ` → ${it.out.w} × ${it.out.h} · ` + (it.out.size < it.size
+        ? tx('{size}（−{pct}%）', { size: fmtSize(it.out.size), pct: Math.round((1 - it.out.size / it.size) * 100) })
+        : tx('{size}（沒有變小）', { size: fmtSize(it.out.size) }))
       : (tw !== it.w ? ` → ${tw} × ${th}` : '');
     li.innerHTML = `<img class="img-thumb" alt="" draggable="false"><span></span>
       <div class="file-main"><div class="file-name"></div><div class="file-meta">${it.w} × ${it.h} px · ${fmtSize(it.size)}${after}</div></div>
-      <div class="row-btns"><button class="icon-btn danger" data-act="remove" aria-label="移除">${ICON.x}</button></div>`;
+      <div class="row-btns"><button class="icon-btn danger" data-act="remove" aria-label="${tx('移除')}">${ICON.x}</button></div>`;
     li.querySelector('img').src = it.url; li.querySelector('.file-name').textContent = it.name;
     list.append(li);
   });
   const n = itool.items.length;
   $('#it-empty').hidden = n > 0; setJobButton($('#it-go'), { disabled: !n });
   $('#it-zip-field').hidden = n < 2;
-  $('#it-summary').textContent = n ? `${n} 張 · 共 ${fmtSize(itool.items.reduce((s, x) => s + x.size, 0))}` : '';
+  $('#it-summary').textContent = n ? tx('{n} 張 · 共 {size}', { n, size: fmtSize(itool.items.reduce((s, x) => s + x.size, 0)) }) : '';
   const mode = $('#it-size').value;
   $('#it-size-wrap').hidden = mode === 'orig';
-  $('#it-size-label').textContent = mode === 'pct' ? '縮放比例（%）' : '最長邊（px）';
+  $('#it-size-label').textContent = tx(mode === 'pct' ? '縮放比例（%）' : '最長邊（px）');
   const allPng = $('#it-fmt').value === 'png' || ($('#it-fmt').value === 'keep' && itool.items.length && itool.items.every(it => itOutMime(it) === 'image/png'));
   $('#it-q-wrap').style.opacity = allPng ? .45 : 1; $('#it-q').disabled = allPng;
 }
@@ -75,12 +77,12 @@ async function processImage(it, o) {
   ctx.drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
   const blob = await canvasBlob(cv, mime, o.q);
   cv.width = cv.height = 0;
-  if (!blob) throw new Error(`「${it.name}」無法輸出`);
+  if (!blob) throw new Error(tx('「{name}」無法輸出', { name: it.name }));
   // A browser without WebP encoding silently hands back PNG; name the file by what we really got.
   const ext = IT_EXT[blob.type] || 'png';
   return { blob, w, h, size: blob.size, name: stemName(it.name) + '.' + ext };
 }
-$('#it-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…', async check => {
+$('#it-go').addEventListener('click', e => runJob(e.currentTarget, tx('處理中…'), async check => {
   const o = itOpts();
   // The list as it was when the button was pressed, a few pictures at a time: decoding, scaling and encoding happen
   // off the page, so one picture at a time left most of the machine idle.
@@ -91,19 +93,19 @@ $('#it-go').addEventListener('click', e => runJob(e.currentTarget, '處理中…
   const failed = res.find(r => r.error); if (failed) throw failed.error;
   const outs = res.map(r => r.value);
   check(); // a setting changed during the last picture
-  if (o.fmt === 'webp' && outs.some(x => !/\.webp$/.test(x.name))) toast('這個瀏覽器不支援輸出 WebP，已改存成 PNG');
+  if (o.fmt === 'webp' && outs.some(x => !/\.webp$/.test(x.name))) toast(tx('這個瀏覽器不支援輸出 WebP，已改存成 PNG'));
   if (outs.length === 1) {
     await deliver(new File([outs[0].blob], outs[0].name, { type: outs[0].blob.type }), 'image', 'imgtool');
     return;
   }
   const zip = zipWriter();
   for (const x of outs) await zip.add(x.name, x.blob);
-  let zipName = ($('#it-zip').value || '圖片').trim(); if (!/\.zip$/i.test(zipName)) zipName += '.zip';
+  let zipName = ($('#it-zip').value || tx('圖片@檔名')).trim(); if (!/\.zip$/i.test(zipName)) zipName += '.zip';
   await deliver(new File([zip.blob()], zipName, { type: 'application/zip' }), 'zip', 'imgtool');
 }).catch(failToast('處理失敗')));
 bindInput($('#it-input'), addImgTool);
 acceptFiles($('#panel-imgtool'), $('#it-drop'), addImgTool);
-registerTarget('image', 'imgtool', '圖片工具', addImgTool);
+registerTarget('image', 'imgtool', tx('圖片工具'), addImgTool);
 onSample($('#it-sample'), async () => {
   const files = [];
   for (let i = 0; i < 2; i++) {

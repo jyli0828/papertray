@@ -35,7 +35,7 @@ function loadScript(key) {
     try { await add(LIBS[key]); }
     catch (e) {
       try { if (LIB_FALLBACK[key] && LIB_FALLBACK[key] !== LIBS[key]) { await add(LIB_FALLBACK[key]); return; } } catch (e2) {}
-      delete libLoads[key]; throw new Error('函式庫載入失敗，請檢查網路連線後再試一次');
+      delete libLoads[key]; throw new Error(tx('函式庫載入失敗，請檢查網路連線後再試一次'));
     }
   })());
 }
@@ -79,7 +79,7 @@ async function needPdfjs() {
       if (w) globalThis.pdfjsWorker = w;
       WORKER_URL = worker; m.GlobalWorkerOptions.workerSrc = worker;
       window.pdfjsLib = m;
-    })().catch(e => { delete libLoads.pdfjs; throw new Error('函式庫載入失敗，請檢查網路連線後再試一次'); })));
+    })().catch(e => { delete libLoads.pdfjs; throw new Error(tx('函式庫載入失敗，請檢查網路連線後再試一次')); })));
   }
 }
 /* pdf.js parses in a background worker (a module worker whose blob: script imports the worker script). It is
@@ -144,8 +144,9 @@ const stemName = n => n.replace(/\.[^.]+$/, ''); // the name without its ending,
 const ensurePdf = n => { n = (n || '').trim() || 'document'; return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
 /* A canvas as a Blob (toBlob() with a promise). */
 const canvasBlob = (cv, type, q) => new Promise(r => cv.toBlob(r, type, q));
-/* The .catch() of a job: its error as a toast, e.g. runJob(…).catch(failToast('壓縮失敗')). */
-const failToast = what => err => toast(what + '：' + err.message, 'err');
+/* The .catch() of a job: its error as a toast, e.g. runJob(…).catch(failToast('壓縮失敗')). `what` is the Chinese,
+   translated here. */
+const failToast = what => err => toast(tx('{what}：{msg}', { what: tx(what), msg: err.message }), 'err');
 function fmtSize(b) {
   if (b < 1024) return b + ' B';
   if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
@@ -182,7 +183,7 @@ function toast(msg, kind) {
 function loadErr(name, e) {
   const m = String(e && (e.name + ' ' + e.message) || '');
   if (/encrypt|password/i.test(m)) return encryptedMsg(name);
-  return `「${name}」無法讀取，檔案可能已損壞或不是 PDF。`;
+  return tx('「{name}」無法讀取，檔案可能已損壞或不是 PDF。', { name });
 }
 async function busy(btn, label, fn) {
   const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`;
@@ -194,7 +195,7 @@ async function busy(btn, label, fn) {
    read(), when given, runs once as the job starts (not on the click that cancels): it checks what the job needs and
    gives the pages and settings as they are now, or null (having said why) to not start. fn(check, signal, settings)
    works on those, so a setting changed or a page turned while it runs reaches none of the result. */
-class Cancelled extends Error { constructor() { super('已取消'); this.cancelled = true; } }
+class Cancelled extends Error { constructor() { super(tx('已取消')); this.cancelled = true; } }
 function runJob(btn, label, fn, { read } = {}) {
   if (btn._job) {
     // The second click of a double-click lands a moment after the first: that is not 「取消」.
@@ -205,7 +206,7 @@ function runJob(btn, label, fn, { read } = {}) {
   if (read) { settings = read(); if (settings == null) return Promise.resolve(); }
   const ac = new AbortController(); btn._job = ac; btn._jobAt = Date.now();
   const old = btn.innerHTML; btn.classList.add('is-running');
-  btn.innerHTML = `<span class="spin"></span>${label}<span class="cancel-hint">取消</span>`;
+  btn.innerHTML = `<span class="spin"></span>${label}<span class="cancel-hint">${tx('取消')}</span>`;
   const check = () => { if (ac.signal.aborted) throw new Cancelled(); };
   return (async () => {
     try { return await fn(check, ac.signal, settings); }
@@ -214,7 +215,7 @@ function runJob(btn, label, fn, { read } = {}) {
       const later = btn._later; btn._later = null; if (later) setJobButton(btn, later);
       document.dispatchEvent(new Event('jobdone')); // e.g. 文字辨識 stops its engine once the tool it served was left
     }
-  })().catch(err => { if (err && err.cancelled) { toast('已取消'); return; } throw err; });
+  })().catch(err => { if (err && err.cancelled) { toast(tx('已取消')); return; } throw err; });
 }
 /* Stops the job a button is running, if any (a setting changed that its result would no longer match). */
 function cancelJob(btn) { if (btn._job) btn._job.abort(); }
@@ -251,7 +252,7 @@ async function deliver(file, kind, fromTab) {
 function offerNext(file, kind, fromTab) {
   lastResult = { file, kind };
   const bar = $('#handoff'), acts = $('#handoff-actions');
-  $('#handoff-name').textContent = `${file.name}（${fmtSize(file.size)}）`;
+  $('#handoff-name').textContent = tx('{name}（{size}）', { name: file.name, size: fmtSize(file.size) });
   $('#handoff-preview').hidden = kind === 'zip' || kind === 'locked';
   acts.innerHTML = '';
   for (const t of NEXT_TARGETS[kind] || []) {
@@ -286,7 +287,7 @@ async function fileBytes(f) {
   if (f.lent) await f.lent;
   if (inMemory(f)) return { bytes: f.bytes, owned: false };
   try { return { bytes: new Uint8Array(await f.arrayBuffer()), owned: true }; }
-  catch (e) { throw new Error(`「${f.name}」讀不到了：原本的檔案可能已被移動、修改或刪除，請重新放入。`); }
+  catch (e) { throw new Error(tx('「{name}」讀不到了：原本的檔案可能已被移動、修改或刪除，請重新放入。', { name: f.name })); }
 }
 /* What a tool keeps of a file it reads again later, instead of the bytes: the File the user picked (only a reference
    to the file on disk, so it takes no memory), a PDF from another tool as it is (shared, not copied), or bytes made
@@ -318,7 +319,7 @@ async function readPdf(f) {
   const out = await unlockPdf(f.name, r.bytes);
   return out ? { bytes: out, owned: true, unlocked: true } : null;
 }
-function encryptedMsg(name) { return `「${name}」有密碼保護，可以到「密碼」分頁解除。`; }
+function encryptedMsg(name) { return tx('「{name}」有密碼保護，可以到「密碼」分頁解除。', { name }); }
 /* The one PDF a tool has open (拆分, 轉成圖片, 加浮水印, 填表單, 文字辨識): opening it, replacing it, letting it go.
      const slot = pdfSlot('split', 'split', split, { blank: () => ({…}), leave(forGood) {…} });
      const o = await slot.open(file);   // { f, pj, size } or null (not a PDF, cannot be read: the reason was shown)
@@ -339,7 +340,7 @@ function pdfSlot(tab, ids, state, { blank, leave, extraSize }) {
   const settle = ask => { const r = reading.get(ask); if (r) { reading.delete(ask); r.settle(); } };
   const slot = {
     async open(f) {
-      if (!isPdf(f)) { toast(`「${f.name}」不是 PDF 檔`, 'err'); return null; }
+      if (!isPdf(f)) { toast(tx('「{name}」不是 PDF 檔', { name: f.name }), 'err'); return null; }
       const ask = ++asks, r = {}; r.settled = new Promise(res => { r.settle = res; });
       reading.set(ask, r); // until take() or drop(): the tool may read more before taking the file
       let o = null;
@@ -362,7 +363,7 @@ function pdfSlot(tab, ids, state, { blank, leave, extraSize }) {
       if (state.pj) state.pj.loadingTask.destroy();
       Object.assign(state, blank(), { name: o.f.name, pj: o.pj, size: o.size });
       $(`#${ids}-fname`).textContent = o.f.name;
-      if (meta !== null) $(`#${ids}-fmeta`).textContent = meta || `${o.pj.numPages} 頁 · ${fmtSize(o.size)}`;
+      if (meta !== null) $(`#${ids}-fmeta`).textContent = meta || tx('{n} 頁 · {size}', { n: o.pj.numPages, size: fmtSize(o.size) });
       $(`#${ids}-empty`).hidden = true; $(`#${ids}-work`).hidden = false;
       return true;
     },
@@ -707,12 +708,12 @@ async function saveFile(filename, bytes, mime) {
   const blob = bytes instanceof Blob ? bytes : inMemory(bytes) ? new Blob([bytes.bytes], { type: bytes.type })
     : new Blob([bytes], { type: mime || 'application/pdf' });
   if (downloadsNS) {
-    try { await downloadsNS.save({ filename, data: blob }); toast(`已儲存 ${filename}`); }
+    try { await downloadsNS.save({ filename, data: blob }); toast(tx('已儲存 {name}', { name: filename })); }
     catch (e) {
       const c = e && e.code;
-      if (c === 'declined') toast('已取消儲存');
-      else if (c === 'rate_limited') toast('已有一個儲存視窗開著，請先處理它');
-      else toast('這個檢視無法儲存檔案：' + ((e && e.message) || c || '未知原因'), 'err');
+      if (c === 'declined') toast(tx('已取消儲存'));
+      else if (c === 'rate_limited') toast(tx('已有一個儲存視窗開著，請先處理它'));
+      else toast(tx('這個檢視無法儲存檔案：{why}', { why: (e && e.message) || c || tx('未知原因') }), 'err');
     }
     return;
   }
@@ -720,7 +721,7 @@ async function saveFile(filename, bytes, mime) {
   const a = document.createElement('a'); a.href = url; a.download = filename;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  toast(`已下載 ${filename}`);
+  toast(tx('已下載 {name}', { name: filename }));
 }
 
 /* ---------- zip files ----------
@@ -768,7 +769,7 @@ function zipWriter() {
       let n = name; for (let k = 2; used.has(n); k++) n = name.replace(/(\.[^.]*)?$/, m => `-${k}${m}`);
       used.add(n);
       const isBlob = data instanceof Blob, size = isBlob ? data.size : data.length, nm = new TextEncoder().encode(n);
-      if (offset + 30 + nm.length + size > 0xFFFFFFFF || dir.length >= 0xFFFF) throw new Error('檔案太多或太大，放不進一個 ZIP');
+      if (offset + 30 + nm.length + size > 0xFFFFFFFF || dir.length >= 0xFFFF) throw new Error(tx('檔案太多或太大，放不進一個 ZIP'));
       const crc = isBlob ? await blobCrc32(data) : crc32(data);
       const h = new DataView(new ArrayBuffer(30));
       h.setUint32(0, 0x04034B50, true); common(h, 4, crc, size, nm.length);
@@ -794,7 +795,7 @@ window.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.file
    the result or pulled out from under it. Dropped, pasted, picked and handed-on files wait until it is done. */
 function toolBusy(panel, msg) {
   if (!panel || !panel.querySelector('.is-running')) return false;
-  toast(msg || '這個工具正在處理，請等完成（或按「取消」）再放入新的檔案');
+  toast(msg ? tx(msg) : tx('這個工具正在處理，請等完成（或按「取消」）再放入新的檔案'));
   return true;
 }
 /* ---------- the tools ----------
@@ -840,7 +841,7 @@ document.addEventListener('paste', e => {
     // Screenshots arrive as "image.png" (or with no name at all); give them a name worth keeping.
     if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
     const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-    return new File([f], `貼上的圖片-${stamp}${files.length > 1 ? '-' + (i + 1) : ''}.${ext}`, { type: f.type });
+    return new File([f], `${tx('貼上的圖片')}-${stamp}${files.length > 1 ? '-' + (i + 1) : ''}.${ext}`, { type: f.type });
   });
   panel._paste(files);
 });
@@ -1214,7 +1215,7 @@ function imageSize(f) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(f), img = new Image();
     img.onload = () => { URL.revokeObjectURL(url); resolve({ w: img.naturalWidth, h: img.naturalHeight }); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('無法讀取圖片')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tx('無法讀取圖片'))); };
     img.src = url;
   });
 }
@@ -1257,14 +1258,14 @@ async function prepImages(files) {
         blob = await canvasBlob(cv, 'image/jpeg', .92); cv.width = cv.height = 0;
       } catch (e) { blob = null; }
       if (!blob) {
-        toast(`正在轉換「${f.name}」…`);
+        toast(tx('正在轉換「{name}」…', { name: f.name }));
         if (!window.heic2any) await loadScript('heic');
         const r = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: .92 });
         blob = Array.isArray(r) ? r[0] : r;
       }
       out.push(new File([blob], name, { type: 'image/jpeg' }));
     } catch (e) {
-      toast(`「${f.name}」無法轉換：${(e && e.message) || 'HEIC 解碼失敗'}`, 'err');
+      toast(tx('「{name}」無法轉換：{why}', { name: f.name, why: (e && e.message) || tx('HEIC 解碼失敗') }), 'err');
     }
   }
   return out;
@@ -1276,7 +1277,7 @@ async function prepImages(files) {
 /* A picture put among PDFs (合併, 編輯) as a one-page A4 PDF; null, with the reason shown, if it cannot be read. */
 async function pictureAsPdf(f) {
   try { const [img] = await prepImages([f]); return img ? await imagesToPdf([img]) : null; }
-  catch (e) { toast(`「${f.name}」無法讀取，圖片可能已損壞。`, 'err'); return null; }
+  catch (e) { toast(tx('「{name}」無法讀取，圖片可能已損壞。', { name: f.name }), 'err'); return null; }
 }
 async function imagesToPdf(files, name) {
   const out = await PDFDocument.create();
@@ -1334,15 +1335,15 @@ function checkMemory(active) {
   if (total < MEM_NOTE_MIN || total < memDismissedAt + 20 * 1048576) { note.hidden = true; memShownFor = null; return; }
   memShownFor = active;
   const mb = b => b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${+(b / 1048576).toFixed(b < 10485760 ? 1 : 0)} MB`;
-  const names = list.slice(0, 3).map(h => `${$('#tab-' + h.tab + ' span').textContent} ${mb(h.bytes)}`).join('、') + (list.length > 3 ? ` 等 ${list.length} 個工具` : '');
-  $('#mem-text').textContent = `其他工具還留著檔案（${names}，共約 ${mb(total)}）。不再需要的話可以釋放，電腦或手機會順一些；那些工具會回到空白狀態。`;
+  const names = list.slice(0, 3).map(h => `${$('#tab-' + h.tab + ' span').textContent} ${mb(h.bytes)}`).join(tx('、')) + (list.length > 3 ? tx(' 等 {n} 個工具', { n: list.length }) : '');
+  $('#mem-text').textContent = tx('其他工具還留著檔案（{names}，共約 {total}）。不再需要的話可以釋放，電腦或手機會順一些；那些工具會回到空白狀態。', { names, total: mb(total) });
   note.hidden = false;
 }
 $('#mem-free').addEventListener('click', () => {
   const list = heldElsewhere(memShownFor), total = list.reduce((n, h) => n + h.bytes, 0);
   for (const h of list) { try { h.release(); } catch (e) {} }
   $('#mem-note').hidden = true; memDismissedAt = 0;
-  toast(`已釋放約 ${fmtSize(total)}，${list.length} 個工具已清空`);
+  toast(tx('已釋放約 {size}，{n} 個工具已清空', { size: fmtSize(total), n: list.length }));
 });
 $('#mem-close').addEventListener('click', () => {
   memDismissedAt = heldElsewhere(memShownFor).reduce((n, h) => n + h.bytes, 0);
@@ -1360,10 +1361,10 @@ function parseRanges(text, n) {
     let m = tok.match(/^(\d+)$/), a, b;
     if (m) { a = b = +m[1]; }
     else if ((m = tok.match(/^(\d*)[-–~～](\d*)$/)) && (m[1] || m[2])) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : n; }
-    else return { error: `「${tok}」看不懂，請用 1-3, 5, 8- 這樣的寫法` };
-    if (a < 1 || b < 1) return { error: '頁碼從 1 開始' };
-    if (a > b) return { error: `「${tok}」的起始頁比結束頁大` };
-    if (b > n) return { error: `第 ${b} 頁超出範圍（這份只有 ${n} 頁）` };
+    else return { error: tx('「{tok}」看不懂，請用 1-3, 5, 8- 這樣的寫法', { tok }) };
+    if (a < 1 || b < 1) return { error: tx('頁碼從 1 開始') };
+    if (a > b) return { error: tx('「{tok}」的起始頁比結束頁大', { tok }) };
+    if (b > n) return { error: tx('第 {b} 頁超出範圍（這份只有 {n} 頁）', { b, n }) };
     out.push([a, b]);
   }
   return { ranges: out };
