@@ -5,6 +5,7 @@
 i18nDict({
   /* ---------- page, header, tool bar, memory notice, result bar ---------- */
   '紙匣': 'Papertray',
+  '紙匣｜不上傳的 PDF 與圖片工具': 'Papertray – PDF and image tools that never upload your files',
   '紙匣：合併、拆分、編輯、簽名、填寫 PDF 表單、壓縮 PDF、文字辨識（OCR），圖片與 PDF 互轉。檔案只在你的瀏覽器裡處理。':
     'Papertray: merge, split, edit and sign PDFs, fill in PDF forms, compress PDFs, recognise text (OCR), and convert between images and PDF. Your files are processed only in your browser.',
   'PDF 與照片的整理工具。檔案只在這台電腦裡處理，不會上傳。': 'A toolkit for PDFs and photos. Your files are processed only on this device and never uploaded.',

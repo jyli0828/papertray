@@ -2368,6 +2368,7 @@ export default [
       T.eq([LANG, document.documentElement.lang, I18N], ['zh', 'zh-Hant', null], '中文');
       T.ok(!performance.getEntriesByType('resource').some(e => e.name.includes('i18n-en')), '中文沒有下載英文字典');
       T.eq($('#tab-merge span').textContent, '合併'); T.eq($('#lang-btn').textContent, 'English');
+      T.eq(document.title, '紙匣｜不上傳的 PDF 與圖片工具');
       T.eq(tx('「{name}」不是 PDF 檔', { name: 'a.txt' }), '「a.txt」不是 PDF 檔', '中文填入變數');
       T.eq(tx('簽名@名詞'), '簽名', '中文去掉 @ 註記');
     }
@@ -2378,7 +2379,7 @@ export default [
     async run() {
       T.eq([LANG, document.documentElement.lang], ['en', 'en']);
       T.eq($('#tab-merge span').textContent, 'Merge'); T.eq($('#lang-btn').textContent, '中文');
-      T.eq(document.title, 'Papertray');
+      T.eq(document.title, 'Papertray – PDF and image tools that never upload your files');
       T.eq(tx('「{name}」不是 PDF 檔', { name: 'a.txt' }), '"a.txt" is not a PDF');
       T.eq([tx('{n} 頁 · {size}', { n: 1, size: '2 KB' }), tx('{n} 頁 · {size}', { n: 3, size: '2 KB' })], ['1 page · 2 KB', '3 pages · 2 KB']);
       T.eq(parseRanges('9', 3).error, 'Page 9 is out of range (this file has only 3 pages)');
