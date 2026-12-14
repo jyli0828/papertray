@@ -159,7 +159,7 @@ papertray/
    - 留著檔案就 `registerHolder()`；
    - 加一個「用範例試試」按鈕，產生範例檔（不要放真實的個人資料）。
 5. `css/styles.css`：先用現有的元件（`.drop`、`.doc-card`、`.optgrid`、`.footer-bar`、`.progress`、`.note`）；新的顏色用 `:root` 的變數，深色模式也要看過。
-6. 文件：README 的工具表、`docs/features.md`；用了新的函式庫就更新 `docs/third-party.md` 和 `tools/build.py` 的 `CDN` 表。
+6. 文件：README 的工具表（中文版 `README.md` 和英文版 `README.en.md` 都要改）、`docs/features.md`；用了新的函式庫就更新 `docs/third-party.md` 和 `tools/build.py` 的 `CDN` 表。
 
 ## 發布
 

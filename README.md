@@ -1,5 +1,7 @@
 # 紙匣 Papertray
 
+**繁體中文** | [English](README.en.md)
+
 <img src="icons/icon.svg" alt="" width="80" align="right">
 
 **在瀏覽器裡處理 PDF 與圖片的隨手工具。檔案不會上傳到任何伺服器，可以離線使用。**
