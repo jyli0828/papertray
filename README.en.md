@@ -4,7 +4,7 @@
 
 <img src="icons/icon.svg" alt="" width="80" align="right">
 
-**A handy toolkit for PDFs and images that runs in your browser. Your files are never uploaded to any server, and it works offline.**
+**Everything happens in your browser, and it works offline.**
 
 Merge, split, edit, sign, fill in forms, recognise text (OCR), remove or add passwords, compress, lay out ID copies and ID photos: the everyday PDF chores, all done in one web page. The interface is in English and Traditional Chinese (switch with the button at the top right), and it is built around situations common in Taiwan: national ID numbers, ROC (Minguo) calendar dates, password-protected bills and statements, 2-inch photos, and photo printing at convenience stores.
 
