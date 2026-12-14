@@ -1,6 +1,6 @@
 # 紙匣 Papertray
 
-[繁體中文](README.md) | **English**
+[繁體中文](https://github.com/jyli0828/papertray#readme) | **English**
 
 <img src="icons/icon.svg" alt="" width="80" align="right">
 
