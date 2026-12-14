@@ -1,4 +1,4 @@
-# 紙匣 Papertray
+# 紙匣 Papertray｜不上傳的 PDF 與圖片工具
 
 **繁體中文** | [English](README.en.md)
 

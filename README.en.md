@@ -1,4 +1,4 @@
-# 紙匣 Papertray
+# 紙匣 Papertray – PDF and image tools that never upload your files
 
 [繁體中文](https://github.com/jyli0828/papertray#readme) | **English**
 
