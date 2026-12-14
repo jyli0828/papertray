@@ -100,10 +100,13 @@ function i18nMissing() {
   return [...left];
 }
 
-/* Switching: remembered, and the page opens again in the other language (without a ?lang= that would undo it). */
+/* Switching: remembered, and the page opens again in the other language (without a ?lang= that would undo it).
+   With no ?lang= to drop it is a reload: going to the same address with a #tool only moves within the page. */
 function setLang(l) {
   try { localStorage.setItem('papertray.lang', l); } catch (e) {}
-  const u = new URL(location.href); u.searchParams.delete('lang');
+  const u = new URL(location.href);
+  if (!u.searchParams.has('lang')) { location.reload(); return; }
+  u.searchParams.delete('lang');
   location.replace(u.href);
 }
 
