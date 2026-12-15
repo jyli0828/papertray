@@ -16,6 +16,8 @@
      would hold back every script below it, and 紙匣 would not start at all. The system fonts stand in until it arrives. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/styles.css">
+<!-- The light/dark choice from the header button (js/app.js), applied before the page draws so it never flashes the other one. -->
+<script>try { const t = localStorage.getItem('papertray.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
 <div class="wrap">
@@ -26,7 +28,10 @@
       <p>PDF 與照片的整理工具。檔案只在這台電腦裡處理，不會上傳。</p>
     </div>
     <div class="brand-side">
-      <button class="link-btn lang-btn" id="lang-btn" translate="no">English</button>
+      <div class="brand-links">
+        <button class="link-btn theme-btn" id="theme-btn"><span class="theme-ico" aria-hidden="true">☾</span><span class="theme-label">深色模式</span></button>
+        <button class="link-btn lang-btn" id="lang-btn" translate="no">English</button>
+      </div>
       <label class="autodl"><input type="checkbox" id="auto-dl"> 完成後直接下載</label>
       <button class="link-btn install-btn" id="install-app" hidden>安裝到電腦／手機，離線也能用</button>
     </div>

@@ -638,3 +638,6 @@ dialog.pwask::backdrop { background: rgba(8, 14, 18, .5); }
 
 .install-btn { font-size: 13px; }
 .lang-btn { font-size: 13px; }
+.brand-links { display: flex; align-items: center; gap: 14px; }
+.theme-btn { font-size: 13px; }
+.theme-ico { display: inline-block; margin-right: 4px; text-decoration: none; }

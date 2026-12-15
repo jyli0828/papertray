@@ -75,6 +75,28 @@ if (PWA && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) 
 $('#lang-btn').textContent = LANG === 'en' ? '中文' : 'English';
 $('#lang-btn').lang = LANG === 'en' ? 'zh-Hant' : 'en';
 $('#lang-btn').addEventListener('click', () => setLang(LANG === 'en' ? 'zh' : 'en'));
+/* Light or dark. With nothing chosen it follows the system (css/styles.css, prefers-color-scheme); the button flips
+   whichever is showing. A choice that matches the system is forgotten, so the page follows the system again from
+   then on. index.html applies the remembered choice before the page draws. */
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme || (sysDark.matches ? 'dark' : 'light')) === 'dark';
+function showThemeBtn() {
+  const dark = isDark();
+  $('#theme-btn .theme-ico').textContent = dark ? '☀' : '☾';
+  $('#theme-btn .theme-label').textContent = dark ? tx('淺色模式') : tx('深色模式');
+  $('#theme-btn').title = dark ? tx('切換成淺色背景') : tx('切換成深色背景');
+}
+$('#theme-btn').addEventListener('click', () => {
+  const want = isDark() ? 'light' : 'dark';
+  const root = document.documentElement;
+  if (want === (sysDark.matches ? 'dark' : 'light')) delete root.dataset.theme; else root.dataset.theme = want;
+  try {
+    if (root.dataset.theme) localStorage.setItem('papertray.theme', want); else localStorage.removeItem('papertray.theme');
+  } catch (e) {}
+  showThemeBtn();
+});
+sysDark.addEventListener('change', showThemeBtn);
+showThemeBtn();
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('#install-app').hidden = false; });
 $('#install-app').addEventListener('click', async () => {
